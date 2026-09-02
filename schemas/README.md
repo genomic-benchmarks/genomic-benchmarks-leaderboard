@@ -3,13 +3,33 @@
 | File | What | Step |
 |---|---|---|
 | `spec_schema_version.json` | The `genomic-benchmarks-data` metadata schema versions the leaderboard understands. Gives the contract test something concrete to assert against. | 2.2 |
-| `submission.schema.json` | The submission metadata schema. **Not written yet.** | 2.3 |
+| `submission.schema.json` | The submission metadata schema — 17 fields, 13 of them required. | 2.3 |
 
-`submission.schema.json` is deliberately absent. The field list is settled in step 2.3,
-and step 2.8 comes first: converting the 215 existing prediction files into submission
-directories is what answers the format questions — logits, extra columns, multi-seed
-runs, two scoring splits on `AGO2_eCLIP_Manakov2022` — against files that were not
-written with the schema in mind. Freezing the schema before that would be guessing.
+`submission.schema.json` was held back until the format questions had answers, and it
+now has them. The plan's route to those answers was step 2.8, converting the 215
+existing prediction files into submission directories; that step is not being taken,
+because those runs are QC instrumentation rather than methods anyone proposed as a
+baseline, and ingesting them would publish them as one. What they are still good for is
+the shape of a real prediction file, and the four questions were settled by reading
+them:
+
+- **Logits.** `model_experiment`'s CNN writes `-3.75` and `1.66`. Hence `score_scale`,
+  and hence calibration-sensitive secondaries only when `probability` is declared.
+- **Extra columns.** Both pipelines write
+  `collection,dataset,split,seq_index,label,score,…`. Hence: ignore extra columns,
+  reject only a missing `id` or `prediction`.
+- **Multi-seed runs.** 123 files across learners and seeds. Hence `runs` and optional
+  `seeds`, with one file a complete submission.
+- **Two scoring splits.** `AGO2_eCLIP_Manakov2022` has `test` and `test_leftout`. Hence
+  `scoring_split`, required only where there is a choice — which the schema cannot
+  express, because the condition is a property of the benchmark.
+
+Three checks are the validator's (2.4) and not the schema's, all for the same reason: a
+schema that enumerated the 93 benchmark IDs would be a second copy of
+`gb_leaderboard/data/frozen_splits.csv` and would go stale the first time one was
+renamed. So `benchmark_id` is pattern-checked here and resolved there, `scoring_split`
+is a free string here and checked against the benchmark's scoring splits there, and
+`runs` is a positive integer here and compared to the number of files there.
 
 The contract this pins against is `CONTRACT.md` §6: the leaderboard learns everything it
 knows about a benchmark through the `gbd` API and never reads the data repository's

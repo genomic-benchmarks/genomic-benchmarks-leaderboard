@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://genomic-benchmarks.github.io/genomic-benchmarks-leaderboard/schemas/submission.schema.json",
+  "title": "A Genomic Benchmarks leaderboard submission",
+  "$comment": "Step 2.3. The field list is settled here; the checks that need the corpus — that benchmark_id is one of the 93, that scoring_split is one this benchmark scores, that runs equals the number of prediction files — belong to the validator (2.4), because a schema that enumerated 93 benchmark IDs would be a second copy of the registry and would go stale the first time one was renamed. additionalProperties is false throughout: a typo'd `paper_urls` must fail rather than be silently dropped, which is the same reason the data package's metadata schema fails closed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "benchmark_id",
+    "dataset_version",
+    "data_package_version",
+    "method_name",
+    "authors",
+    "contact",
+    "code_url",
+    "param_count",
+    "training_data",
+    "pretraining_corpus",
+    "submission_type",
+    "score_scale",
+    "runs"
+  ],
+  "properties": {
+    "benchmark_id": {
+      "type": "string",
+      "pattern": "^[^:]+:[^:]+$",
+      "description": "The benchmark, as `<collection>:<dataset>` — for example `GUE_v2:epigenetic_marks_prediction_H3K4me3`. A dataset is a benchmark and there is no separate row-set level (CONTRACT.md section 2).",
+      "$comment": "The pattern is the parse rule, not the membership rule: exactly two fields, neither containing the separator. The validator resolves it against gb_leaderboard.benchmarks and reports the nearest existing name on a miss."
+    },
+    "scoring_split": {
+      "type": "string",
+      "description": "Which split the predictions are for. Required where the benchmark has more than one scoring split, which today means only `miRBench:AGO2_eCLIP_Manakov2022` (`test` or `test_leftout`). May be omitted elsewhere, where there is no choice to record.",
+      "$comment": "Conditionally required, and the condition is a property of the benchmark rather than of this document, so it cannot be expressed here. The validator raises when it is missing on a benchmark with a choice, and when it names a split that exists but is not scored — a submission against `train` is a misunderstanding worth naming precisely."
+    },
+    "dataset_version": {
+      "type": "string",
+      "pattern": "^v[0-9]+(\\.[0-9]+)*$",
+      "description": "The version of the benchmark dataset the predictions were made against, for example `v1`. Versions are per dataset, not per collection (CONTRACT.md section 4).",
+      "$comment": "Both this and data_package_version are required, and that is deliberate: when someone asks in a year why two results on the same benchmark differ, the pair is the answer. A loader bugfix must not invalidate a result and a data change must be visible even when the code is identical, which is why one number cannot serve. The major component is the part that invalidates existing results, so `v1.2` is accepted and compared on its major."
+    },
+    "data_package_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The version of `genomic-benchmarks-data` the predictions were made against, as a PyPI version string.",
+      "$comment": "Not pattern-constrained beyond non-empty. The package is not released yet, so pinning a semver pattern here would be guessing at its release practice; the contract test is what will tie this to something real."
+    },
+    "method_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "How the method should appear in the published table. One line, no markup.",
+      "$comment": "Bounded because it is rendered in a table cell. 80 characters is what fits beside a score and a confidence interval without wrapping."
+    },
+    "authors": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "The people responsible for the submission, in the order they should be credited."
+    },
+    "contact": {
+      "type": "string",
+      "format": "email",
+      "description": "One address that can be reached if a published number turns out to be wrong.",
+      "$comment": "`format` is annotation-only in JSON Schema unless a validator is asked to assert it. The validator asserts it, because an unreachable contact on a published row is a row nobody can correct."
+    },
+    "code_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "Where the code that produced these predictions lives. Required: a number on this leaderboard that cannot be traced to code is not a result.",
+      "$comment": "A commit or tag URL rather than a bare repository is strongly preferred and stated in the submission guide (5.1), but not enforced — a contributor who has not tagged yet should not be blocked from submitting, and the field is checked by a reader rather than by a regex."
+    },
+    "paper_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "The paper or preprint, if there is one. Optional — a method may be submitted before it is written up."
+    },
+    "param_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Trainable parameters in the scored model, as an integer. `0` for a method with none, such as a lookup or a hand-written rule.",
+      "$comment": "Never a ranking column. It is here so that a 14,033-parameter CNN and a 600 M-parameter genomic language model are visibly different kinds of entry on the same row, which is a fact about cost rather than about quality."
+    },
+    "training_data": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the scored model was fitted on. `none` for an evaluation-only or zero-shot submission. Free text, because the honest answer is often a sentence.",
+      "$comment": "Load-bearing rather than decorative. `miRBench:AGO2_eCLIP_Klimentova2022` ships no training split at all — 954 rows, test only — so on that benchmark the number means nothing without this field. It is also half of the disclosure that makes a public-test-label leaderboard interpretable at all (CONTRACT.md section 5)."
+    },
+    "pretraining_corpus": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the model was pretrained on before any benchmark-specific fitting. `none` if it was not pretrained. Free text.",
+      "$comment": "Required, and it cannot be solved — a DNA foundation model pretrained on the whole human genome has in a meaningful sense already seen the test set. Requiring the declaration makes it visible instead. It is also a grouping variable: OmniGenBench is largely plant and GUE_v2 includes yeast and mouse, so `pretrained on human, evaluated on cassava` is a different claim from the same model on a human promoter set."
+    },
+    "submission_type": {
+      "enum": ["maintainer_baseline", "community"],
+      "description": "`maintainer_baseline` for an entry this project produced as a reference point, `community` for everything else.",
+      "$comment": "In the schema rather than inferred from the directory name or the author list, because step 3.3 needs the distinction to mark provenance on the site and a build script's heuristic is a worse place for it than a declared field."
+    },
+    "score_scale": {
+      "enum": ["probability", "unbounded"],
+      "description": "Whether the `prediction` column is a calibrated probability in [0, 1] or an unbounded score such as a logit or a regression output.",
+      "$comment": "Decides which secondary metrics are computed. AUROC and Spearman are rank-based and indifferent, but Brier, accuracy, balanced accuracy, F1 and MCC are meaningless on a logit, so they are computed only when `probability` is declared. The existing CNN prediction files write -3.75 and 1.66, so this is the common case rather than the exotic one. Silently computing Brier on a logit would publish a number that looks like a finding."
+    },
+    "runs": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How many prediction files this entry averages. Must equal the number of files in `predictions/`.",
+      "$comment": "One is a complete submission: requiring three would exclude exactly the expensive fine-tuned genomic-LM entries the leaderboard most wants. Two rules stop the published column being read wrong — never sort by it, and never imply more runs is better. A deterministic model with one run is not worse than a stochastic one with three."
+    },
+    "seeds": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "integer" },
+      "description": "The random seed behind each prediction file, in the sorted order of the file names. Optional, and only meaningful when the method is stochastic.",
+      "$comment": "Length must equal `runs` when present, which the validator checks. Recording which seed produced which file is what lets a seed standard deviation be re-derived rather than trusted."
+    },
+    "notes": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "Anything else a reader of the published row should know. Not rendered in the table; kept in `results.json` and shown on the entry's detail view."
+    }
+  },
+  "dependentRequired": {
+    "seeds": ["runs"]
+  }
+}
