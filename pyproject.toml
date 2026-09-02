@@ -17,7 +17,23 @@ authors = [{ name = "Katarina Gresova" }]
 dependencies = [
   "pyyaml>=6.0",
   "jsonschema>=4.18",
+  # The scorer (2.5). Deliberately the same libraries the validated metric code in
+  # GenBench2_paper uses — `sklearn.metrics.roc_auc_score`,
+  # `average_precision_score`, `scipy.stats.spearmanr` — because matching that
+  # module call for call is what lets the scorer be checked against
+  # `runs/qc_baseline/published/tables/baseline_results.csv` before anything is
+  # published.
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "scikit-learn>=1.3",
 ]
+
+[project.optional-dependencies]
+# The data package, which is where all ground truth comes from. Optional because it
+# is not on PyPI yet, so a hard dependency would make this package uninstallable;
+# `gb_leaderboard.truth` is the only module that imports it and it raises a message
+# naming DATA_PACKAGE.md when it cannot. Install from a checkout.
+data = ["genomic-benchmarks-data"]
 
 [project.scripts]
 gb-leaderboard = "gb_leaderboard.cli:main"

@@ -7,7 +7,15 @@ Three commands, in the order a submission moves through them:
     gb-leaderboard build      # 2.7 — walk submissions/, write results/results.json
 
 This package holds no ground truth and no benchmark data. Everything it knows about a
-benchmark it learns through the `gbd` API described in CONTRACT.md section 6.
+benchmark it learns through two things and nothing else:
+
+- `gb_leaderboard.benchmarks`, the pinned registry of the 93 benchmark identifiers,
+  their splits and their licence tiers, plus this repository's own decisions about
+  what is scored. Offline, and small enough to commit.
+- `gb_leaderboard.truth`, the only module in the package that imports
+  `genomic_benchmarks_data`. That keeps the surface the two repositories have to
+  agree on one file long, and it is where the gap between `CONTRACT.md` section 6
+  and the API the package actually exposes is recorded.
 """
 
 # The scorer's own version. It is recorded in every result row it writes (CONTRACT.md

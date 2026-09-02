@@ -13,3 +13,23 @@ Every row records the scorer's own version, the dataset version, the data packag
 version, the `split_hash`, the scoring split and the run count. A published number that
 cannot say what produced it is not reproducible, and the `manifest.json` written beside
 every existing prediction file in `GenBench2_paper` is the model for this.
+
+`gb-leaderboard score` (step 2.5) already emits that row; `--json` prints one. Beyond
+the six fields above it carries the `split_n_rows` and the `redistribution` tier, the
+`positive_label` a classification score was for, the interval with its own seed and
+draw count, `per_run` and `seed_std` where there was more than one run, and
+`secondary_not_computed` — the metrics that were deliberately declined, with the
+reason. An empty Brier column should say *why* it is empty rather than leave a reader
+to guess.
+
+Two fields are there to stop a number being read as more than it is:
+
+- **`truth_source`** is `package` or `local_corpus`. `local_corpus` means the row was
+  scored against a checkout on a maintainer's machine, because the data package cannot
+  serve a benchmark yet (`DATA_PACKAGE.md` §2.1). **No `local_corpus` row belongs in a
+  published `results.json`**: nobody else can fetch what it was scored against. It is
+  what lets the scoring code be finished and checked before the corpus is uploaded,
+  which is the order the plan asks for.
+- **`redistribution`** is `permitted`, `denied` or `unknown`. On two of the ten launch
+  benchmarks it is not `permitted`, so the site has to tell a reader where to get the
+  split rather than linking ours. That is step 2.9.

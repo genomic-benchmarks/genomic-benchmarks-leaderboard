@@ -6,14 +6,15 @@ Three subcommands, in the order a submission moves through them:
     gb-leaderboard score      # 2.5 — public + secondary metrics, bootstrap CIs
     gb-leaderboard build      # 2.7 — walk submissions/, write results/results.json
 
-`score` and `build` are not written yet and exit 3 naming the step that fills each
-in, so "this command does not exist yet" stays distinguishable from "your
-submission is bad" (exit 1) and from a usage error (exit 2).
+`build` is not written yet and exits 3 naming the step that fills it in, so "this
+command does not exist yet" stays distinguishable from "your submission is bad"
+(exit 1) and from a usage error (exit 2).
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 
 from . import __version__
@@ -26,12 +27,6 @@ from .errors import (
 )
 
 _PENDING = {
-    "score": (
-        "2.5",
-        "resolve the benchmark through gbd at an explicit version and scoring "
-        "split, join predictions to truth on the ID, and compute the public and "
-        "secondary metrics with bootstrap confidence intervals",
-    ),
     "build": (
         "2.7",
         "walk submissions/, score everything, and write results/results.json",
@@ -69,6 +64,21 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_score = sub.add_parser("score", help="score one validated submission")
     p_score.add_argument("submission", help="path to a submission directory")
+    p_score.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="write the result row to stdout as JSON rather than as a summary",
+    )
+    p_score.add_argument(
+        "--against",
+        metavar="SUBMISSION",
+        help=(
+            "a second submission on the same benchmark and scoring split; adds a "
+            "paired bootstrap on the difference, which is the only honest way to "
+            "read one entry as beating another"
+        ),
+    )
 
     sub.add_parser("build", help="score every submission and write results/results.json")
 
@@ -92,6 +102,33 @@ def _validate(path: str) -> int:
     return EXIT_OK
 
 
+def _score(path: str, against: str | None, as_json: bool) -> int:
+    from .score import score_submission, summarise
+    from .validate import check, report
+
+    validated, problems = check(path)
+    if problems:
+        print(f"{path}: {len(problems)} problem(s)", file=sys.stderr)
+        print(report(problems), file=sys.stderr)
+        return EXIT_INVALID
+    assert validated is not None
+
+    other = None
+    if against is not None:
+        other, other_problems = check(against)
+        if other_problems:
+            print(f"{against}: {len(other_problems)} problem(s)", file=sys.stderr)
+            print(report(other_problems), file=sys.stderr)
+            return EXIT_INVALID
+
+    row = score_submission(validated, against=other)
+    if as_json:
+        json.dump(row, sys.stdout, indent=2, sort_keys=True)
+        sys.stdout.write("\n")
+    else:
+        print(summarise(row))
+    return EXIT_OK
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
@@ -104,6 +141,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "validate":
             return _validate(args.submission)
+        if args.command == "score":
+            return _score(args.submission, args.against, args.as_json)
         return _pending(args.command)
     except NotAvailableYet as error:
         # Never the submitter's fault, so it must not read as a validation
