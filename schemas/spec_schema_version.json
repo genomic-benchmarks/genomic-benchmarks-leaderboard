@@ -1,0 +1,5 @@
+{
+  "$comment": "The genomic-benchmarks-data metadata schema versions this leaderboard understands. The contract test (step 2.6) asserts that gbd.schema_version() appears in `supported` and fails loudly when it does not, so the failure reads 'metadata schema moved from 1.0 to 1.1' rather than arriving as a KeyError three calls deep. Was 1.7, a number invented here before the data package had a schema version to emit; the data repository now numbers its own schema and 1.0 is what it publishes. A major bump can make a reader written for the previous major misread a document, and needs reading before it is accepted; a minor bump cannot, and only needs `supported` widened. Adding a value to task_type or molecular_level is major, because this repository derives public_metric from task_type and never stores it.",
+  "supported": ["1.0"],
+  "pinned": "1.0"
+}
