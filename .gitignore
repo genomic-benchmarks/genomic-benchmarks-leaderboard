@@ -198,3 +198,16 @@ mmseqs/
 analyses/
 # Flag tables generated from the example reports by scripts/build_docs.py.
 docs/_generated/
+
+# Working documents, kept locally and not published. The contract, the
+# vocabulary and the plan are how the two repos stay agreed with each other;
+# they are not something a visitor to the leaderboard needs, and the plan in
+# particular records decisions still being made.
+CONTRACT.md
+VOCABULARY.md
+*_plan.html
+*_plan.md
+
+# The vocabulary checker. Runs locally against the working documents above, so
+# it ships with them rather than with the repo.
+tools/
