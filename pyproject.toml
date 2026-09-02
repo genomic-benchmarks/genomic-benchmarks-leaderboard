@@ -22,3 +22,18 @@ gb-leaderboard = "gb_leaderboard.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["scorer"]
+
+# The pinned snapshot and the leaderboard's own config are read through
+# `importlib.resources`, so they have to arrive in the wheel. Naming them rather
+# than globbing `data/*`: this directory holds three files by design and no
+# benchmark data ever, and a glob would quietly ship a fourth.
+[tool.setuptools.package-data]
+gb_leaderboard = [
+  "data/frozen_splits.csv",
+  "data/dataset_info_snapshot.csv",
+  "data/leaderboard.toml",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["scorer"]

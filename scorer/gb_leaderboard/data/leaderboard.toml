@@ -1,0 +1,73 @@
+# The leaderboard's own decisions about the corpus.
+#
+# Everything in this file is a judgement about the leaderboard, not a property of
+# the data, which is why it lives here and not in `genomic-benchmarks-data`. Three
+# asks were withdrawn from that package on exactly this reasoning (DATA_PACKAGE.md
+# sections 4.4 and 4.5) and landed here instead.
+#
+# Read by `gb_leaderboard.benchmarks`. Identity — which benchmarks exist, how many
+# rows each split has, what its IDs are — is not here; it is pinned in
+# `frozen_splits.csv`, which is a snapshot of the corpus rather than a decision.
+
+[corpus]
+# The dataset major version every benchmark is currently at. Per CONTRACT.md
+# section 4 versions are per dataset, not per collection, so this is a default and
+# the exceptions go in `major_version` below. There are none yet: all 234 frozen
+# splits read v1.
+default_major_version = "v1"
+major_version = {}
+
+[scoring]
+# Which splits carry a published number. `splits` says what exists; what gets
+# scored is ours to decide (DATA_PACKAGE.md section 4.5). A list rather than a
+# string so a withheld split stays possible later without a schema change.
+default = ["test"]
+
+# `AGO2_eCLIP_Manakov2022` ships train + test + test_leftout, and `test_leftout` is
+# a second scoring split: labelled, public and scored exactly like `test`
+# (CONTRACT.md section 5). It is the only benchmark in the corpus with more than
+# one, and it is why `scoring_split` is required on a submission wherever a
+# benchmark has a choice.
+[scoring.per_benchmark]
+"miRBench:AGO2_eCLIP_Manakov2022" = ["test", "test_leftout"]
+
+# Which class a prediction is the score for.
+#
+# 71 of the 75 binary benchmarks record {"0": "negative", "1": "positive"} and the
+# adapter reads the name straight off `label_categories` — the name *is* the
+# convention. Four record class names that do not contain the word, so which class
+# is positive is a choice rather than a fact, and a choice belongs to whoever
+# publishes the number. `demo_human_or_worm` has no natural positive class at all.
+#
+# The value is the `label_categories` key, so it stays readable against the
+# metadata. `benchmarks.get_positive_label()` raises on a binary benchmark that is
+# neither covered by the convention nor listed here — a new collection arriving
+# with {"0": "sensitive", "1": "resistant"} must stop the build rather than score
+# whichever class sorts first. Getting this wrong is silently wrong.
+[positive_label]
+"OmniGenBench:te_prediction_arabidopsis" = "1"        # high translation efficiency
+"OmniGenBench:te_prediction_rice" = "1"               # high translation efficiency
+"genomic-benchmarks:demo_coding_vs_intergenomic_seqs" = "0"   # coding — the class the task is named for
+"genomic-benchmarks:demo_human_or_worm" = "1"         # human — arbitrary, and recorded so it stops being arbitrary
+
+# The ten Core Set benchmarks v1 launches on (CONTRACT.md section 8): the datasets
+# `genomic-benchmarks-qc` flagged no `Fail` on in any check in any split, then
+# selected for facet coverage at no more than two per collection. Six binary, four
+# regression, all seven collections represented. In selection rank order, which is
+# the order `runs/dataset_audit/published/core_set/core_set.csv` assigns.
+#
+# Adding a benchmark here is a routine change. Removing one is not: results
+# computed against it stay up under the version they were computed on.
+[launch]
+benchmarks = [
+  "GUE_v2:transcription_factor_prediction_mouse_2",
+  "mRNABench:rnahl-human",
+  "GUE_v2:epigenetic_marks_prediction_H3K4me3",
+  "genomic-benchmarks:human_ocr_ensembl",
+  "BEACON:MeanRibosomeLoading",
+  "nucleotide_benchmarks:splice_sites_donors",
+  "BEACON:CRISPROnTarget",
+  "OmniGenBench:pro_seq_m_esculenta",
+  "miRBench:AGO2_eCLIP_Manakov2022",
+  "mRNABench:translation-efficiency-mouse",
+]

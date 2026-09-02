@@ -1,0 +1,94 @@
+collection,dataset_name,task_type,task_category,molecular_level,species,seq_col,label_col,label_categories
+BEACON,CRISPROnTarget,Regression,Engineering Prediction,DNA,Homo sapiens,seq,label,
+BEACON,Isoform,Regression,RNA Processing Prediction,RNA,Homo sapiens,seq,proximal_isoform_proportion,
+BEACON,MeanRibosomeLoading,Regression,Translation Efficiency Prediction,RNA,Homo sapiens,seq,label,
+GUE_v2,core_promoter_detection_all,Binary classification,Sequence Annotation,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,core_promoter_detection_notata,Binary classification,Sequence Annotation,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,core_promoter_detection_tata,Binary classification,Sequence Annotation,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,enhancer_promoter_interaction_GM12878,Binary classification,Molecular Interaction Prediction,DNA,Homo sapiens,enhancer|promoter,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,enhancer_promoter_interaction_HUVEC,Binary classification,Molecular Interaction Prediction,DNA,Homo sapiens,enhancer|promoter,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,enhancer_promoter_interaction_HeLa_S3,Binary classification,Molecular Interaction Prediction,DNA,Homo sapiens,enhancer|promoter,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,enhancer_promoter_interaction_IMR90,Binary classification,Molecular Interaction Prediction,DNA,Homo sapiens,enhancer|promoter,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,enhancer_promoter_interaction_K562,Binary classification,Molecular Interaction Prediction,DNA,Homo sapiens,enhancer|promoter,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,enhancer_promoter_interaction_NHEK,Binary classification,Molecular Interaction Prediction,DNA,Homo sapiens,enhancer|promoter,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,epigenetic_marks_prediction_H3,Binary classification,Epigenomic Prediction,DNA,Saccharomyces cerevisiae,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,epigenetic_marks_prediction_H3K14ac,Binary classification,Epigenomic Prediction,DNA,Saccharomyces cerevisiae,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,epigenetic_marks_prediction_H3K36me3,Binary classification,Epigenomic Prediction,DNA,Saccharomyces cerevisiae,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,epigenetic_marks_prediction_H3K4me1,Binary classification,Epigenomic Prediction,DNA,Saccharomyces cerevisiae,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,epigenetic_marks_prediction_H3K4me2,Binary classification,Epigenomic Prediction,DNA,Saccharomyces cerevisiae,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,epigenetic_marks_prediction_H3K4me3,Binary classification,Epigenomic Prediction,DNA,Saccharomyces cerevisiae,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,epigenetic_marks_prediction_H3K79me3,Binary classification,Epigenomic Prediction,DNA,Saccharomyces cerevisiae,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,epigenetic_marks_prediction_H3K9ac,Binary classification,Epigenomic Prediction,DNA,Saccharomyces cerevisiae,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,epigenetic_marks_prediction_H4,Binary classification,Epigenomic Prediction,DNA,Saccharomyces cerevisiae,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,epigenetic_marks_prediction_H4ac,Binary classification,Epigenomic Prediction,DNA,Saccharomyces cerevisiae,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,promoter_detection_300_all,Binary classification,Sequence Annotation,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,promoter_detection_300_notata,Binary classification,Sequence Annotation,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,promoter_detection_300_tata,Binary classification,Sequence Annotation,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,transcription_factor_prediction_human_0,Binary classification,Molecular Interaction Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,transcription_factor_prediction_human_1,Binary classification,Molecular Interaction Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,transcription_factor_prediction_human_2,Binary classification,Molecular Interaction Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,transcription_factor_prediction_human_3,Binary classification,Molecular Interaction Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,transcription_factor_prediction_human_4,Binary classification,Molecular Interaction Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,transcription_factor_prediction_mouse_0,Binary classification,Molecular Interaction Prediction,DNA,Mus musculus,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,transcription_factor_prediction_mouse_1,Binary classification,Molecular Interaction Prediction,DNA,Mus musculus,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,transcription_factor_prediction_mouse_2,Binary classification,Molecular Interaction Prediction,DNA,Mus musculus,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,transcription_factor_prediction_mouse_3,Binary classification,Molecular Interaction Prediction,DNA,Mus musculus,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+GUE_v2,transcription_factor_prediction_mouse_4,Binary classification,Molecular Interaction Prediction,DNA,Mus musculus,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,lncrna_g_max,Binary classification,RNA / Transcript Classification,RNA,Glycine max,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,lncrna_m_esculenta,Binary classification,RNA / Transcript Classification,RNA,Manihot esculenta,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,lncrna_s_bicolor,Binary classification,RNA / Transcript Classification,RNA,Sorghum bicolor,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,lncrna_s_lycopersicum,Binary classification,RNA / Transcript Classification,RNA,Solanum lycopersicum,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,lncrna_t_aestivum,Binary classification,RNA / Transcript Classification,RNA,Triticum aestivum,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,lncrna_z_mays,Binary classification,RNA / Transcript Classification,RNA,Zea mays,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,poly_a_arabidopsis_thaliana,Binary classification,RNA Processing Prediction,RNA,Arabidopsis thaliana,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,poly_a_chlamydomonas_reinhardtii,Binary classification,RNA Processing Prediction,RNA,Chlamydomonas reinhardtii,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,poly_a_medicago_truncatula,Binary classification,RNA Processing Prediction,RNA,Medicago truncatula,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,poly_a_oryza_sativa_indica_group,Binary classification,RNA Processing Prediction,RNA,Oryza sativa,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,poly_a_oryza_sativa_japonica_group,Binary classification,RNA Processing Prediction,RNA,Oryza sativa,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,poly_a_trifolium_pratense,Binary classification,RNA Processing Prediction,RNA,Trifolium pratense,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,pro_seq_m_esculenta,Binary classification,Sequence Annotation,DNA,Manihot esculenta,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,promoter_strength_leaf,Regression,Sequence Annotation,DNA,Nicotiana tabacum,sequence,label,
+OmniGenBench,promoter_strength_protoplast,Regression,Sequence Annotation,DNA,Zea mays,sequence,label,
+OmniGenBench,splicing_arabidopsis_thaliana_acceptor,Binary classification,RNA Processing Prediction,RNA,Arabidopsis thaliana,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,splicing_arabidopsis_thaliana_donor,Binary classification,RNA Processing Prediction,RNA,Arabidopsis thaliana,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+OmniGenBench,te_prediction_arabidopsis,Binary classification,Translation Efficiency Prediction,RNA,Arabidopsis thaliana,seq,label,"{""0"": ""low"", ""1"": ""high""}"
+OmniGenBench,te_prediction_rice,Binary classification,Translation Efficiency Prediction,RNA,Oryza sativa,seq,label,"{""0"": ""low"", ""1"": ""high""}"
+OmniGenBench,terminator_strength_leaf,Regression,Sequence Annotation,DNA,Nicotiana tabacum,sequence,label,
+OmniGenBench,terminator_strength_protoplast,Regression,Sequence Annotation,DNA,Zea mays,sequence,label,
+genomic-benchmarks,demo_coding_vs_intergenomic_seqs,Binary classification,RNA / Transcript Classification,RNA,Homo sapiens,seq,label,"{""0"": ""coding"", ""1"": ""intergenomic""}"
+genomic-benchmarks,demo_human_or_worm,Binary classification,Species Classification,DNA,Homo sapiens|Caenorhabditis elegans,seq,label,"{""0"": ""worm"", ""1"": ""human""}"
+genomic-benchmarks,drosophila_enhancers_stark,Binary classification,Sequence Annotation,DNA,Drosophila melanogaster,seq,label,"{""0"": ""negative"", ""1"": ""positive""}"
+genomic-benchmarks,human_enhancers_cohn,Binary classification,Sequence Annotation,DNA,Homo sapiens,seq,label,"{""0"": ""negative"", ""1"": ""positive""}"
+genomic-benchmarks,human_enhancers_ensembl,Binary classification,Sequence Annotation,DNA,Homo sapiens,seq,label,"{""0"": ""negative"", ""1"": ""positive""}"
+genomic-benchmarks,human_nontata_promoters,Binary classification,Sequence Annotation,DNA,Homo sapiens,seq,label,"{""0"": ""negative"", ""1"": ""positive""}"
+genomic-benchmarks,human_ocr_ensembl,Binary classification,Sequence Annotation,DNA,Homo sapiens,seq,label,"{""0"": ""negative"", ""1"": ""positive""}"
+mRNABench,mrl-sample-designed,Regression,Translation Efficiency Prediction,RNA,Homo sapiens,sequence,target_mrl_designed,
+mRNABench,mrl-sample-egfp-m1pseudo,Regression,Translation Efficiency Prediction,RNA,Homo sapiens,sequence,target_mrl_egfp_m1pseudo,
+mRNABench,mrl-sample-egfp-pseudo,Regression,Translation Efficiency Prediction,RNA,Homo sapiens,sequence,target_mrl_egfp_pseudo,
+mRNABench,mrl-sample-egfp-unmod,Regression,Translation Efficiency Prediction,RNA,Homo sapiens,sequence,target_mrl_egfp_unmod,
+mRNABench,mrl-sample-mcherry,Regression,Translation Efficiency Prediction,RNA,Homo sapiens,sequence,target_mrl_mcherry,
+mRNABench,mrl-sample-varying,Regression,Translation Efficiency Prediction,RNA,Homo sapiens,sequence,target_mrl_varying_length,
+mRNABench,mrl-sugimoto,Regression,Translation Efficiency Prediction,RNA,Homo sapiens,sequence,target,
+mRNABench,rnahl-human,Regression,RNA Stability Prediction,RNA,Homo sapiens,sequence,target,
+mRNABench,rnahl-mouse,Regression,RNA Stability Prediction,RNA,Mus musculus,sequence,target,
+mRNABench,translation-efficiency-human,Regression,Translation Efficiency Prediction,RNA,Homo sapiens,sequence,target,
+mRNABench,translation-efficiency-mouse,Regression,Translation Efficiency Prediction,RNA,Mus musculus,sequence,target,
+miRBench,AGO2_CLASH_Hejret2023,Binary classification,Molecular Interaction Prediction,RNA,Homo sapiens,gene|noncodingRNA,label,"{""0"": ""negative"", ""1"": ""positive""}"
+miRBench,AGO2_eCLIP_Klimentova2022,Binary classification,Molecular Interaction Prediction,RNA,Homo sapiens,gene|noncodingRNA,label,"{""0"": ""negative"", ""1"": ""positive""}"
+miRBench,AGO2_eCLIP_Manakov2022,Binary classification,Molecular Interaction Prediction,RNA,Homo sapiens,gene|noncodingRNA,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,H2AFZ,Binary classification,Epigenomic Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,H3K27ac,Binary classification,Epigenomic Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,H3K27me3,Binary classification,Epigenomic Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,H3K36me3,Binary classification,Epigenomic Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,H3K4me1,Binary classification,Epigenomic Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,H3K4me2,Binary classification,Epigenomic Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,H3K4me3,Binary classification,Epigenomic Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,H3K9ac,Binary classification,Epigenomic Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,H3K9me3,Binary classification,Epigenomic Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,H4K20me1,Binary classification,Epigenomic Prediction,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,enhancers,Binary classification,Sequence Annotation,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,promoter_all,Binary classification,Sequence Annotation,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,promoter_no_tata,Binary classification,Sequence Annotation,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,promoter_tata,Binary classification,Sequence Annotation,DNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,splice_sites_acceptors,Binary classification,RNA Processing Prediction,RNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
+nucleotide_benchmarks,splice_sites_donors,Binary classification,RNA Processing Prediction,RNA,Homo sapiens,sequence,label,"{""0"": ""negative"", ""1"": ""positive""}"
