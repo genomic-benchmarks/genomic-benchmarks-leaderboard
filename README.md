@@ -4,6 +4,10 @@ A leaderboard for the [Genomic Benchmarks](https://genomic-benchmarks.github.io/
 corpus — 93 benchmarks curated and audited across seven collections — with the QC panel
 shown above every table.
 
+Submissions are scored on the ten Core Set benchmarks. All 93 are catalogued with their
+QC panel, scored or not, because most of what the audit found is outside the scored
+ten.
+
 Contributors submit predictions on a public test split and we score them. No submitted
 code is ever executed.
 
@@ -16,13 +20,14 @@ single hand-crafted feature that recovers the class label on its own.
 So a score is never read alone. It is read next to the measurement of how much of it a
 single feature could have recovered.
 
-It matters because the numbers are not small. Of the 92 datasets the tool could
-evaluate, 57 were flagged `Fail` on at least one of its ten checks. Even the ten
-launch benchmarks — chosen precisely because no check flagged them `Fail` — are
-separable at a median AUROC of 0.740 when those ten checks are read jointly, and
-`nucleotide_benchmarks:splice_sites_donors` reaches 0.997. A `Pass` establishes only
-that these ten checks do not separate the classes; every separability number is a lower
-bound on what a learned model could recover.
+It matters because the numbers are not small. Of the 93 included datasets, 57 were
+flagged `Fail` on at least one of its ten checks, and six have half or more of their
+test split also present in train. Even the ten launch benchmarks — chosen precisely
+because no check flagged them `Fail` — are separable at a median AUROC of 0.740 when
+those ten checks are read jointly, and `nucleotide_benchmarks:splice_sites_donors`
+reaches 0.997. A `Pass` establishes only that these ten checks do not separate the
+classes; every separability number is a lower bound on what a learned model could
+recover.
 
 ## How it works
 
@@ -90,7 +95,8 @@ docs/                           # the site
 ## Status
 
 Pre-launch: nothing is deployed and submissions are not open yet. The leaderboard will
-launch on ten benchmarks spanning all seven collections, six binary and four regression.
+launch scoring ten benchmarks spanning all seven collections, six binary and four
+regression, alongside a catalogue of all 93 included datasets.
 
 ## License
 
