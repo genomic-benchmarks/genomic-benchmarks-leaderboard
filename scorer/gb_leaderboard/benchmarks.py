@@ -210,6 +210,22 @@ class Benchmark:
         return normalize_task(self.task_type_raw)
 
     @property
+    def redistribution(self) -> str:
+        """The most restrictive tier across this benchmark's splits.
+
+        A benchmark whose splits disagree reports the restrictive one: the scoring
+        split is what has to be fetchable, and a mixed benchmark is not a simple
+        case to route. `unknown` sorts as restrictive for the reason
+        `Split.redistributable` gives -- an unanswered licence question is not a
+        yes.
+        """
+        tiers = {split.redistribution for split in self.splits.values()}
+        for tier in ("denied", "unknown", "permitted"):
+            if tier in tiers:
+                return tier
+        raise ValueError(f"{self.benchmark_id}: no redistribution tier recorded")
+
+    @property
     def public_metric(self) -> str:
         return PUBLIC_METRIC[self.task]
 
@@ -538,18 +554,14 @@ def core_set_drift(stated: Sequence[tuple[str, str]]) -> str | None:
 def redistribution_tier(benchmark_id: str, split: str | None = None) -> str:
     """The tier that decides how a consumer gets this benchmark's bytes.
 
-    Per split, because the tier is recorded per split. A benchmark whose splits
-    disagree reports the most restrictive, since the scoring split is the one that
-    has to be fetchable and a mixed benchmark is not a simple case.
+    Per split, because the tier is recorded per split. The whole-benchmark answer
+    is `Benchmark.redistribution`; this is the same thing reached by ID, for
+    callers that have one rather than a resolved benchmark.
     """
     benchmark = get(benchmark_id)
     if split is not None:
         return benchmark.splits[split].redistribution
-    tiers = {entry.redistribution for entry in benchmark.splits.values()}
-    for tier in ("denied", "unknown", "permitted"):
-        if tier in tiers:
-            return tier
-    raise ValueError(f"{benchmark_id}: no redistribution tier recorded")
+    return benchmark.redistribution
 
 
 # The pin's columns, in file order. Named once because three things need the same

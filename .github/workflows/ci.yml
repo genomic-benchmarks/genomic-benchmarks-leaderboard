@@ -50,6 +50,14 @@ jobs:
 
       - run: pip install -e . pytest
 
+      # Before pytest, because the suite makes the same comparison and this says
+      # what to do about it. `docs/data/catalogue.json` is committed and the site
+      # reads it directly, so a stale copy is a published page disagreeing with
+      # the pins it was built from. Everything the build reads is committed, which
+      # is why this one runs here rather than only on a maintainer's machine.
+      - name: The catalogue the site reads, with an exit code
+        run: python scripts/build_catalogue.py --check
+
       # `-r s` prints every skip with its reason. tests/test_contract.py skips
       # the whole file here by design, and a skip folded into a green tick is
       # how a test stops running without anyone noticing.
