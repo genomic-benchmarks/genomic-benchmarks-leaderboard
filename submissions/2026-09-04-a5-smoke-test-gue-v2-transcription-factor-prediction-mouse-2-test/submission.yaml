@@ -15,6 +15,7 @@ contact: katarina.gresova@mdc-berlin.de
 code_url: https://github.com/genomic-benchmarks/genomic-benchmarks-leaderboard/blob/main/scripts/make_random_baseline.py
 
 submission_type: maintainer_baseline
+param_count: 0
 training_data: none
 pretraining_corpus: none
 
