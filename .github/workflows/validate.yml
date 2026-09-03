@@ -1,0 +1,107 @@
+# What a pull request gets: the validator's report, as a comment.
+#
+# Plan step A5. One job, and the whole of its security model is what it does not
+# do. It installs this package and parses two kinds of file — `submission.yaml`
+# and gzipped `id,prediction` CSV. It holds no secret, fetches no corpus, needs no
+# data package and **executes nothing the submitter wrote**. That last property is
+# worth more than any feature that would erode it, so this must not later grow a
+# step that imports a submitted module, unpickles weights or runs a notebook.
+#
+# The validator can do this at all because identity in this repository is offline
+# by construction: `data/frozen_splits.csv` carries `n_rows` and `id_prefix` per
+# split and the ID scheme is positional, so the hardest check — the submitted IDs
+# are exactly the scoring split's ID set — is a set comparison against 234 rows of
+# CSV rather than a download of up to 324,171.
+#
+# Scoring is not here. It needs the corpus, and a push to a pull request would pay
+# that cost on every commit; `.github/workflows/ci.yml` explains where it happens
+# instead.
+#
+# **Why the comment is posted by a second workflow.** `GITHUB_TOKEN` is read-only
+# in a `pull_request` run from a fork, which is exactly the case this feature
+# exists for, so this job cannot post its own comment. The alternative is
+# `pull_request_target`, which hands a writable token to a job that checks out the
+# contributor's branch, and that is a known way to lose a repository. So this job
+# stays read-only and uploads the report; `validate-comment.yml` posts it from a
+# `workflow_run`, where the token is the base repository's and no submitted file
+# is ever opened. The report is also written to the job summary, so it is one
+# click away even if the comment never arrives.
+name: Validate submissions
+
+on:
+  pull_request:
+    paths:
+      - "submissions/**"
+
+# Read-only, and stated rather than inherited. Nothing in this job needs more,
+# and a job that cannot write cannot be talked into writing.
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate the submissions this pull request touches
+    runs-on: ubuntu-latest
+
+    steps:
+      # Full history: the report is about the difference between this branch and
+      # the base, and a shallow clone has no base commit to diff against.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -e .
+
+      # `--no-renames` so a moved directory arrives as a delete and an add, which
+      # is what the immutability rule means by one: a submission that moved is a
+      # published result that moved. The base SHA comes from the event payload
+      # rather than from `git merge-base`, so it is the commit GitHub itself
+      # compared against.
+      - name: Which submission directories changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: git diff --name-status --no-renames "$BASE" "${{ github.sha }}" -- submissions/ > "$RUNNER_TEMP/changed.txt"
+
+      # `continue-on-error` and a recorded outcome rather than a plain failure:
+      # the report has to be uploaded and commented whether or not it says ok,
+      # since a contributor whose submission does not validate is the one who
+      # most needs to read it. The job is failed deliberately in the last step.
+      - id: validate
+        name: gb-leaderboard validate
+        continue-on-error: true
+        run: |
+          python scripts/validate_submissions.py \
+            --changed "$RUNNER_TEMP/changed.txt" \
+            --report "$RUNNER_TEMP/report.md"
+
+      - name: The report, in the job summary
+        if: always()
+        run: cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # The pull request number travels with the report because a `workflow_run`
+      # event carries the workflow that ran, not the pull request it ran for.
+      - name: Hand the report to the workflow that can comment
+        if: always()
+        run: |
+          cp "$RUNNER_TEMP/report.md" report.md
+          echo "${{ github.event.pull_request.number }}" > pr-number.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: validator-report
+          path: |
+            report.md
+            pr-number.txt
+          retention-days: 7
+
+      - name: Fail if a submission did not validate
+        if: steps.validate.outcome == 'failure'
+        run: |
+          echo "A submission this pull request touches did not validate."
+          echo "The report is in the job summary above and in the comment on the pull request."
+          exit 1
