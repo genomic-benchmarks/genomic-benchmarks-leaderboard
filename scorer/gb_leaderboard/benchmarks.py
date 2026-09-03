@@ -230,20 +230,6 @@ class Benchmark:
         return PUBLIC_METRIC[self.task]
 
     @property
-    def secondary_metrics(self) -> tuple[str, ...]:
-        return SECONDARY_METRICS[self.task]
-
-    @property
-    def is_pair(self) -> bool:
-        """Two sequence columns rather than one.
-
-        miRBench pairs a gene fragment with a non-coding RNA; six GUE_v2
-        enhancer-promoter datasets pair two regulatory elements. Derived from
-        `seq_col`, which is already a list (DATA_PACKAGE.md 4.6).
-        """
-        return len(self.seq_col) > 1
-
-    @property
     def positive_label(self) -> str:
         """Which `label_categories` key a prediction is the score for.
 
@@ -549,19 +535,6 @@ def core_set_drift(stated: Sequence[tuple[str, str]]) -> str | None:
             f"those results before regenerating"
         )
     return "; ".join(parts) + "."
-
-
-def redistribution_tier(benchmark_id: str, split: str | None = None) -> str:
-    """The tier that decides how a consumer gets this benchmark's bytes.
-
-    Per split, because the tier is recorded per split. The whole-benchmark answer
-    is `Benchmark.redistribution`; this is the same thing reached by ID, for
-    callers that have one rather than a resolved benchmark.
-    """
-    benchmark = get(benchmark_id)
-    if split is not None:
-        return benchmark.splits[split].redistribution
-    return benchmark.redistribution
 
 
 # The pin's columns, in file order. Named once because three things need the same

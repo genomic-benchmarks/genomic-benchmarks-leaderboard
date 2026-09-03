@@ -107,7 +107,6 @@ def test_a_check_that_did_not_run_is_not_a_pass(tmp_path):
     panel = next(iter(qc.read(path).values()))
     assert panel.leakage_scan.flag is None
     assert panel.leakage_scan.was_run is False
-    assert panel.flag(qc.LEAKAGE_SCAN) is None
 
 
 def test_unknown_is_not_ranked_against_the_other_three():
@@ -177,7 +176,9 @@ def test_the_leakage_scan_does_not_reach_the_class_summary(tmp_path):
     panel = next(iter(qc.read(path).values()))
     assert panel.overall_verdict == "Fail"
     assert panel.worst_class_flag == "Warning"
-    assert panel.flagged_fail == (qc.LEAKAGE_SCAN,)
+    assert [check.name for check in panel.checks if check.flag == "Fail"] == [
+        qc.LEAKAGE_SCAN
+    ]
 
 
 def test_a_duplicated_dataset_stops_the_read(tmp_path):
@@ -193,18 +194,20 @@ def test_a_snapshot_with_the_wrong_columns_stops_the_read(tmp_path):
         qc.read(path)
 
 
-def test_auroc_over_probe_declines_a_split_the_probe_did_not_run_on(tmp_path):
-    """A difference against nothing is not zero.
+def test_a_probe_that_did_not_run_on_a_split_reports_nothing_for_it(tmp_path):
+    """`None`, never a fall back to the maximum over the other splits.
 
     Seven datasets carry no `test` measurement because the audit found no test
-    split. Falling back to `max_probe_auroc` there would compare a submission
-    against a probe run on different rows and call the gap a result.
+    split. `max_probe_auroc` is the maximum over every split that was measured, so
+    falling back to it would print a figure computed on `train` under a table
+    scored on `test`. `test_render.py` is where that obligation is checked; this is
+    where the reader refuses to make it possible.
     """
     path = write_snapshot(tmp_path, a_row(**{"max_probe_auroc: test": ""}))
     panel = next(iter(qc.read(path).values()))
     assert panel.probe_auroc_on("test") is None
-    assert panel.auroc_over_probe(0.9, "test") is None
-    assert panel.auroc_over_probe(0.9, "train") == pytest.approx(0.9 - 0.61)
+    assert panel.probe_auroc_on("train") == pytest.approx(0.61)
+    assert panel.max_probe_auroc is not None
 
 
 def test_the_projection_drops_what_the_registry_already_carries():

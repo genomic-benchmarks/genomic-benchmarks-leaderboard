@@ -118,8 +118,8 @@ SNAPSHOT_COLUMNS = (
 
 # The splits the rollup carries a per-split probe maximum for. `max_probe_auroc`
 # is the maximum over all of them, which is the wrong denominator for
-# `auroc_over_probe`: a submission scored on `test` has to be compared against the
-# probe on `test`, not against a probe that did better on `train`.
+# the QC line: a submission scored on `test` has to be read against the probe on
+# `test`, not against a probe that did better on `train`.
 PROBE_SPLITS = ("test", "test_leftout", "train", "val")
 
 _PROJECTION = {
@@ -210,42 +210,17 @@ class Panel:
         """The tenth check, which is a different tool run against split pairs."""
         return next(check for check in self.checks if check.name == LEAKAGE_SCAN)
 
-    @property
-    def flagged_fail(self) -> tuple[str, ...]:
-        """Which checks flagged `Fail`. The Core Set criterion is this being empty."""
-        return tuple(check.name for check in self.checks if check.flag == "Fail")
-
-    def flag(self, check: str) -> str | None:
-        """The flag for one named check. `None` means the check was not run."""
-        for candidate in self.checks:
-            if candidate.name == check:
-                return candidate.flag
-        raise KeyError(
-            f"{check!r} is not one of the ten checks: {', '.join(CHECKS)}"
-        )
-
     def probe_auroc_on(self, split: str) -> float | None:
         """The strongest probe's AUROC on one split, or `None` if it has none.
 
         Seven datasets have no `test` measurement because the audit found no test
         split to measure, and one has a `test_leftout` because it has two scoring
-        splits. Returning `None` rather than falling back to `max_probe_auroc`
-        keeps `auroc_over_probe` from quietly comparing a submission against a
-        probe run on different rows.
+        splits. `None` rather than a fall back to `max_probe_auroc`, which is the
+        maximum over every split: falling back would print a figure measured on
+        `train` under a table scored on `test`, which is `render.py`'s hardest
+        single obligation and is tested there.
         """
         return self.probe_auroc_by_split.get(split)
-
-    def auroc_over_probe(self, auroc: float, split: str) -> float | None:
-        """How far a submission beat the strongest single feature on that split.
-
-        The best column the site can carry, and the reason a panel is a scoring
-        axis rather than an asterisk: on a dataset where one hand-crafted feature
-        reaches 0.90, an entry at 0.91 and an entry at 0.99 are different results
-        and the raw AUROC alone does not say so. `None` where the probe was not
-        measured on that split, because a difference against nothing is not zero.
-        """
-        probe = self.probe_auroc_on(split)
-        return None if probe is None else auroc - probe
 
 
 def worst_flag(flags: Iterable[str | None]) -> str | None:

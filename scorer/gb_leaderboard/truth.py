@@ -121,11 +121,12 @@ LOCAL_CORPUS_ENV = "GB_LEADERBOARD_LOCAL_CORPUS"
 # What `dataset_path` in the freeze fixture looks like: `./BEACON/CRISPROnTarget_test.csv.gz`.
 _LOCAL_LAYOUT = "{collection}/{dataset_name}_{split}.csv.gz"
 
-# The column the freeze materialises the sequence ID into, and the column beside it
-# holding the 0-based row position. `curation/utils.py` names them, the released
-# split files carry them, and `id_in_file` is true for all 234 splits today.
+# The column the freeze materialises the sequence ID into. `curation/utils.py`
+# names it, the released split files carry it, and `id_in_file` is true for all
+# 234 splits today. The `row_index` column beside it is deliberately not named
+# here: the join is on the ID and never on row position, so a constant for the
+# position column would be a constant for something nothing is allowed to use.
 ID_COLUMN = "id"
-ROW_INDEX_COLUMN = "row_index"
 
 
 @dataclass

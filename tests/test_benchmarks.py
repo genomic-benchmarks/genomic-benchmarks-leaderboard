@@ -64,11 +64,6 @@ def test_public_metric_is_derived_not_stored():
     assert benchmarks.get("mRNABench:rnahl-human").public_metric == "spearman"
 
 
-def test_is_pair_comes_from_seq_col():
-    assert benchmarks.get("miRBench:AGO2_eCLIP_Manakov2022").is_pair
-    assert not benchmarks.get("BEACON:CRISPROnTarget").is_pair
-
-
 def _split(redistribution: str) -> benchmarks.Split:
     """A Split with nothing real in it but the tier under test."""
     return benchmarks.Split(

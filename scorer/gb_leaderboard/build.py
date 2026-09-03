@@ -75,16 +75,6 @@ PUBLISHABLE_TRUTH = frozenset({"package"})
 _DROPPED = ("scored_at", "submission_path")
 
 
-class Stale(Exception):
-    """The committed file is not what the submissions build.
-
-    Not a `SubmissionInvalid`: every submission may be perfectly good and the
-    committed file still be from before the last one arrived. It is a state of the
-    repository, and the fix is to run the command without `--check` and commit
-    what it writes.
-    """
-
-
 def submission_dirs(root: Path | str | None = None) -> list[Path]:
     """Every submission directory under `root`, in directory-name order.
 
