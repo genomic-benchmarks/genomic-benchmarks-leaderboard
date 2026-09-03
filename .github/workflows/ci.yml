@@ -1,0 +1,158 @@
+# What CI can check here is bounded by where the ground truth lives. The corpus
+# is in genomic-benchmarks-data; this repository holds pins of it. So the suite
+# runs offline against those pins, which is the point — a submission arrives as
+# a pull request and validating it must not depend on a network fetch.
+#
+# That leaves the pins only as good as whatever fails when they stop being true,
+# which is the `contract` job. It is the one job that needs the other repository,
+# and genomic-benchmarks-data is private, so it needs a credential this workflow
+# cannot assume it has:
+#
+#   secret DATA_REPO_TOKEN   a fine-grained personal access token with
+#                            `Contents: read` on
+#                            genomic-benchmarks/genomic-benchmarks-data.
+#                            `GITHUB_TOKEN` does not work — it is scoped to this
+#                            repository only, even within the same org.
+#   variable DATA_REPO_REF   which ref to build. Defaults to `main`. Set it to
+#                            `kat/dev` until that branch merges, because
+#                            `list_core_set()` is only on kat/dev and `main`
+#                            would fail the contract test by not having it.
+#
+# Without the secret the job is skipped and `access` says so as a warning, rather
+# than the workflow being red on every pull request over a credential no
+# contributor can supply. A skipped contract job is not a passing one: while it
+# skips, nothing at all compares the pins against the package.
+name: CI
+
+on:
+  push:
+    branches: [main, "kat/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Test suite (offline)
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.12 is what pyproject.toml promises, so it is tested.
+        python-version: ["3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - run: pip install -e . pytest
+
+      # `-r s` prints every skip with its reason. tests/test_contract.py skips
+      # the whole file here by design, and a skip folded into a green tick is
+      # how a test stops running without anyone noticing.
+      - run: python -m pytest -r s
+
+  wheel:
+    name: The pins arrive in the wheel
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install build
+
+      - run: python -m build --wheel --outdir dist .
+
+      - run: pip install dist/*.whl
+
+      # Run from a directory that is not the checkout, and give the script an
+      # absolute path, so `gb_leaderboard` can only resolve to the installed
+      # wheel. `check_wheel.py` refuses a source-tree import as well, and says
+      # there why this cannot be a test.
+      - name: Read the pins back out of the installed wheel
+        working-directory: ${{ runner.temp }}
+        run: python ${{ github.workspace }}/scripts/check_wheel.py
+
+  access:
+    name: Can CI read the data package?
+    runs-on: ubuntu-latest
+    outputs:
+      granted: ${{ steps.probe.outputs.granted }}
+
+    steps:
+      # A separate job because the `secrets` context is not available in a
+      # job-level `if`, and `needs` is. The only thing said about the secret
+      # is whether it is empty.
+      - id: probe
+        env:
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          if [ -n "$DATA_REPO_TOKEN" ]; then
+            echo "granted=true" >> "$GITHUB_OUTPUT"
+            echo "Building genomic-benchmarks-data from ${{ vars.DATA_REPO_REF || 'main' }}."
+          else
+            echo "granted=false" >> "$GITHUB_OUTPUT"
+            # One line, because that is what a workflow command is. Assembled
+            # here so the sentence stays readable in the file.
+            why="genomic-benchmarks-data is private and no DATA_REPO_TOKEN secret"
+            why="$why is set, so the contract job was skipped. While it stays"
+            why="$why skipped, data/core_set.csv, data/dataset_info_snapshot.csv and"
+            why="$why schemas/spec_schema_version.json are copies that nothing"
+            why="$why compares against the package. See .github/workflows/ci.yml."
+            echo "::warning title=Nothing checked the pins against the data package::$why"
+          fi
+
+  contract:
+    name: The pins still match the data package
+    runs-on: ubuntu-latest
+    needs: access
+    if: needs.access.outputs.granted == 'true'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Into a subdirectory rather than at the workspace root. The package
+      # directory it contains would otherwise sit at the top of the workspace,
+      # where it shadows the installed wheel on sys.path and the job ends up
+      # reading a source tree it did not build.
+      - name: Check out genomic-benchmarks-data
+        uses: actions/checkout@v4
+        with:
+          repository: genomic-benchmarks/genomic-benchmarks-data
+          ref: ${{ vars.DATA_REPO_REF || 'main' }}
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: _data_package
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Built and installed rather than put on PYTHONPATH: the metadata reaches
+      # the package by a force-include of ../shared/core and a `metadata/`
+      # directory the wheel has to carry, so a source tree can answer calls a
+      # real install would not.
+      - name: Build and install the data package
+        run: |
+          pip install build
+          python -m build --wheel --outdir "$RUNNER_TEMP/dist" _data_package/genomic-benchmarks-data
+          pip install "$RUNNER_TEMP"/dist/*.whl
+
+      - run: pip install -e . pytest
+
+      # Before pytest, and not instead of it. If the install above half worked,
+      # `truth.package_available()` answers False, every test in
+      # tests/test_contract.py skips and the job is green having compared
+      # nothing. This exits 2 in that case, 1 on drift, and is also the command
+      # a developer runs locally.
+      - name: The Core Set pin, with an exit code
+        run: python scripts/regenerate_core_set.py --check
+
+      - name: The contract test
+        run: python -m pytest tests/test_contract.py -r s

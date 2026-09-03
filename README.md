@@ -89,7 +89,9 @@ submissions/<date>-<slug>/      # submission.yaml + predictions/run_*.csv.gz
 results/results.json            # generated, committed — the site reads this
 scorer/                         # gb-leaderboard validate | score | build
 schemas/                        # submission schema, pinned spec_schema_version
+scripts/                        # regenerate a pin, or read one back out of a wheel
 docs/                           # the site
+.github/workflows/ci.yml        # the offline suite, the wheel, the contract test
 ```
 
 ## Status
