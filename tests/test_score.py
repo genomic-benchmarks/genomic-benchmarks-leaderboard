@@ -2,7 +2,11 @@
 
 Uses the `local_corpus` route against a synthetic frozen split, so the whole path
 from `submission.yaml` to a result row is exercised without the package and
-without the 1.1 GB corpus. What is checked is the orchestration and the four
+without the 1.1 GB corpus. The route is pinned rather than left to the
+environment: `truth.load()` prefers the package where it can answer, so on a
+machine with the package installed these would quietly become network tests
+downloading the real split — see `test_truth.py` for the same fixture and the
+same reason. What is checked is the orchestration and the four
 properties the plan asks for: deterministic, self-describing, honestly labelled,
 and paired when two entries are compared.
 
@@ -25,7 +29,7 @@ from pathlib import Path
 
 import pytest
 
-from gb_leaderboard import benchmarks, metrics, score, validate
+from gb_leaderboard import benchmarks, metrics, score, truth, validate
 from gb_leaderboard.errors import NotAvailableYet
 from tests.conftest import CLASSIFICATION, REGRESSION, a_submission, write_submission
 
@@ -49,6 +53,12 @@ def frozen_split(root: Path, benchmark_id: str, targets: list[float]) -> Path:
 
 def alternating_labels(n: int) -> list[float]:
     return [float(index % 2) for index in range(n)]
+
+
+@pytest.fixture(autouse=True)
+def local_route_only(monkeypatch):
+    """Pin every test in this file to the `local_corpus` route."""
+    monkeypatch.setattr(truth, "package_available", lambda: False)
 
 
 @pytest.fixture
@@ -317,7 +327,7 @@ def test_the_cli_reports_a_missing_package_as_exit_three(tmp_path: Path, monkeyp
     monkeypatch.delenv("GB_LEADERBOARD_LOCAL_CORPUS", raising=False)
     directory = write_submission(tmp_path / "s")
     assert main(["score", str(directory)]) == 3
-    assert "DATA_PACKAGE.md" in capsys.readouterr().err
+    assert "genomic-benchmarks-data" in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------------------

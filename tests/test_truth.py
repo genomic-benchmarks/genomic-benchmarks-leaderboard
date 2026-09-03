@@ -1,15 +1,24 @@
 """The one module that touches `genomic-benchmarks-data` — step 2.5.
 
-The package cannot answer a call today, so what is tested here is the whole of the
-`local_corpus` route and every refusal. The refusals are the point: a scorer that
-proceeds through a disagreement about identity is a scorer that can publish a
-number for the wrong rows.
+What is tested here is the whole of the `local_corpus` route and every refusal.
+The refusals are the point: a scorer that proceeds through a disagreement about
+identity is a scorer that can publish a number for the wrong rows, and each of
+them is a property of `_from_rows` rather than of where the rows came from.
+
+The route is pinned rather than observed. `truth.load()` prefers the package when
+it can answer, and whether it can is a property of the machine — the package is
+optional, is not on PyPI, and now does answer once installed. A route test that
+silently took a different route depending on what was installed would be two
+tests wearing one name. Whether the package still agrees with this repository's
+pins is `test_contract.py`, which is the only place it is called during a run.
 """
 
 from __future__ import annotations
 
 import csv
 import gzip
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -20,6 +29,16 @@ from tests.conftest import CLASSIFICATION
 
 BENCHMARK = benchmarks.get(CLASSIFICATION)
 SPLIT = BENCHMARK.scoring_split()
+
+# Captured before anything patches it, so the one test that is *about*
+# `package_available` can put the real function back.
+_package_available = truth.package_available
+
+
+@pytest.fixture(autouse=True)
+def local_route_only(monkeypatch):
+    """Pin every test in this file to the route it names."""
+    monkeypatch.setattr(truth, "package_available", lambda: False)
 
 
 def write_corpus(
@@ -80,13 +99,14 @@ def test_aligning_an_id_with_no_truth_refuses(corpus: Path):
 
 
 def test_with_no_package_and_no_local_corpus_it_names_the_gap(monkeypatch):
+    """Both routes named, in the order that produces a publishable row."""
     monkeypatch.delenv(truth.LOCAL_CORPUS_ENV, raising=False)
     with pytest.raises(NotAvailableYet) as raised:
         truth.load(BENCHMARK, SPLIT)
     message = str(raised.value)
     assert "genomic-benchmarks-data" in message
-    assert "DATA_PACKAGE.md section 2.1" in message
     assert truth.LOCAL_CORPUS_ENV in message
+    assert "not reproducible" in message
 
 
 def test_a_row_count_that_moved_is_refused_not_scored(tmp_path: Path, monkeypatch):
@@ -153,10 +173,27 @@ def test_dataset_info_falls_back_to_the_snapshot_and_says_so():
     assert info["label_col"] == "label"
 
 
-def test_the_package_is_not_pretended_to_be_available():
-    """`import` succeeding is not the test; answering a call is."""
+def test_availability_is_a_call_and_not_an_import(monkeypatch):
+    """`import` succeeding is not the test; answering a call is.
+
+    For most of this repository's life the package imported fine and raised on
+    every call, which is a worse failure than an `ImportError` because it
+    surfaces three frames deep inside something that looks like scoring. It
+    answers now, so the case is constructed rather than observed — and it stays
+    constructed, because the next thing the package cannot answer will look
+    exactly like this again.
+    """
+    monkeypatch.setattr(truth, "package_available", _package_available)
+
+    def raises(*args, **kwargs):
+        raise FileNotFoundError("no metadata directory")
+
+    stub = types.ModuleType("genomic_benchmarks_data")
+    stub.list_collections = raises
+    monkeypatch.setitem(sys.modules, "genomic_benchmarks_data", stub)
+
     assert truth.package_available() is False
-    with pytest.raises(NotAvailableYet, match="section 2.1"):
+    with pytest.raises(NotAvailableYet, match="cannot answer"):
         truth.metadata_schema_version()
-    with pytest.raises(NotAvailableYet, match="not on PyPI"):
-        truth.package_version()
+    with pytest.raises(NotAvailableYet, match="cannot answer"):
+        truth.core_set()

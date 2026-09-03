@@ -6,12 +6,19 @@ This module is the whole of that dependency. Nothing else in this package import
 `genomic_benchmarks_data`, so the surface the two repositories have to agree on is
 one file long.
 
-The three calls it uses, and they are the real names rather than the ones
+The four calls it uses, and they are the real names rather than the ones
 `CONTRACT.md` section 6 still lists:
 
     gbd.get_dataset_info(collection, dataset_name)
     gbd.load_dataset(collection, dataset_name, split)
     gbd.schema_version()
+    gbd.list_core_set()
+
+`list_core_set()` is here rather than in `benchmarks` for the reason this module
+exists: it is the fourth call, not a fourth importer. What reads it is the
+contract test, comparing the package's answer to `data/core_set.csv` — the
+leaderboard never takes its launch set live off whichever wheel is installed
+(`benchmarks.launch_set()` says why).
 
 `benchmark_spec()`, `list_benchmarks()`, `load_split_ids()` and `qc_results()` are
 in the contract and not in the package; four of the eleven contract edits in
@@ -22,12 +29,25 @@ on. `(collection, dataset_name)` rather than one identifier is fine too:
 `split(":", 1)` is unambiguous and total, since no name in the corpus contains a
 colon and the freeze asserts it stays that way.
 
-**None of it can run today**, and the reason is not in this repository. Per
-`DATA_PACKAGE.md` section 2.1 the package bundles no metadata: `metadata/` is in
-its `.gitignore`, `shared/metadata/` is absent from disk, and the wheel
-force-includes only `../shared/core`. So `import genomic_benchmarks_data` succeeds
-and every call through it raises. The package is also not on PyPI, which is why it
-is an optional dependency here rather than a required one.
+**The blocking condition named through the rest of this file has cleared.** Per
+`DATA_PACKAGE.md` section 2.1 the package bundled no metadata, so
+`import genomic_benchmarks_data` succeeded and every call through it raised. It
+now ships seven collection files inside the wheel, and `get_dataset_info()`,
+`schema_version()` and `list_core_set()` answer.
+
+`load_dataset()` does not, and the reason is the upload rather than the package:
+on 2026-09-03, every Core Set split checked served bytes whose SHA-256 is not the
+one the bundled metadata records, so `download_dataset()` deletes the file and
+raises `Checksum mismatch`. The rows are the right rows — `split_hash` matches
+exactly — but the published `.csv.gz` also carries no `id` column, where the
+metadata's `all_columns` says it does, and `_from_rows` below refuses a split it
+cannot join on ID. So the `local_corpus` route stays until the corpus is
+re-uploaded and the digests regenerated; `data/README.md` says what deletes each
+stand-in.
+
+The package is still not on PyPI, which is why it is an optional dependency here
+rather than a required one, and why `package_available()` tests a call rather
+than an import.
 
 So there are three routes, tried in order, and every result row records which one
 it took:
@@ -146,12 +166,43 @@ def package_version() -> str:
     )
 
 
+def core_set() -> tuple[tuple[str, str], ...]:
+    """`gbd.list_core_set()` — the ten, in the package's own selection rank order.
+
+    What `data/core_set.csv` is a pin of. Returned as `(collection, dataset_name)`
+    pairs because that is what the package returns; `benchmarks.core_set_drift()`
+    is what turns them into benchmark IDs and compares.
+
+    The `hasattr` check is not defensive habit. The package is not on PyPI and its
+    version has not moved since `list_core_set()` was added, so no dependency
+    floor can express "a build that has it" — this is what says so instead, rather
+    than an `AttributeError` from inside a test.
+    """
+    if not package_available():
+        raise NotAvailableYet(
+            "gbd.list_core_set() cannot be called: genomic-benchmarks-data is not "
+            "installed, or is installed and cannot answer. Install it from a "
+            "checkout of genomic-benchmarks-data/genomic-benchmarks-data/."
+        )
+    import genomic_benchmarks_data as gbd
+
+    if not hasattr(gbd, "list_core_set"):
+        raise NotAvailableYet(
+            f"genomic-benchmarks-data {package_version()} is installed and has no "
+            f"list_core_set(), so the Core Set pin in data/core_set.csv cannot be "
+            f"checked against anything. It is exported from that package's "
+            f"shared/core/core_set.py; upgrade to a build that carries it."
+        )
+    return tuple((collection, dataset) for collection, dataset in gbd.list_core_set())
+
+
 def metadata_schema_version() -> str:
     """`gbd.schema_version()`, which is what step 2.6 pins against."""
     if not package_available():
         raise NotAvailableYet(
-            "gbd.schema_version() cannot be called: genomic-benchmarks-data has "
-            "no metadata to report a version for. See DATA_PACKAGE.md section 2.1."
+            "gbd.schema_version() cannot be called: genomic-benchmarks-data is "
+            "not installed, or is installed and cannot answer. Install it from a "
+            "checkout of genomic-benchmarks-data/genomic-benchmarks-data/."
         )
     import genomic_benchmarks_data as gbd
 
@@ -210,11 +261,10 @@ def load(benchmark: benchmarks.Benchmark, split: benchmarks.Split) -> Truth:
     raise NotAvailableYet(
         f"cannot load truth for {benchmark.benchmark_id} [{split.split}].\n"
         f"  genomic-benchmarks-data is not installed, or is installed and cannot "
-        f"answer a call because it bundles no metadata — `metadata/` is in that "
-        f"repository's .gitignore, `shared/metadata/` is absent from disk, and the "
-        f"wheel force-includes only ../shared/core. DATA_PACKAGE.md section 2.1 "
-        f"tracks it, and it is the one item every other item there sits under.\n"
-        f"  Until it lands, set {LOCAL_CORPUS_ENV} to a checkout of the frozen "
+        f"answer a call. It is optional here because it is not on PyPI: install "
+        f"it from a checkout of genomic-benchmarks-data/genomic-benchmarks-data/, "
+        f"which is the route that produces a publishable row.\n"
+        f"  Failing that, set {LOCAL_CORPUS_ENV} to a checkout of the frozen "
         f"corpus — the datasets/ tree in GenBench2_paper — to score locally. A row "
         f"scored that way is marked truth_source: local_corpus and is not "
         f"reproducible by anyone else, which is why the plan puts scoring code "

@@ -6,8 +6,9 @@
 # sections 4.4 and 4.5) and landed here instead.
 #
 # Read by `gb_leaderboard.benchmarks`. Identity — which benchmarks exist, how many
-# rows each split has, what its IDs are — is not here; it is pinned in
-# `frozen_splits.csv`, which is a snapshot of the corpus rather than a decision.
+# rows each split has, what its IDs are, and which ten are the Core Set — is not
+# here; it is pinned in `frozen_splits.csv` and `core_set.csv`, which are
+# snapshots of what the corpus says rather than decisions of ours.
 
 [corpus]
 # The dataset major version every benchmark is currently at. Per CONTRACT.md
@@ -50,24 +51,8 @@ default = ["test"]
 "genomic-benchmarks:demo_coding_vs_intergenomic_seqs" = "0"   # coding — the class the task is named for
 "genomic-benchmarks:demo_human_or_worm" = "1"         # human — arbitrary, and recorded so it stops being arbitrary
 
-# The ten Core Set benchmarks v1 launches on (CONTRACT.md section 8): the datasets
-# `genomic-benchmarks-qc` flagged no `Fail` on in any check in any split, then
-# selected for facet coverage at no more than two per collection. Six binary, four
-# regression, all seven collections represented. In selection rank order, which is
-# the order `runs/dataset_audit/published/core_set/core_set.csv` assigns.
-#
-# Adding a benchmark here is a routine change. Removing one is not: results
-# computed against it stay up under the version they were computed on.
-[launch]
-benchmarks = [
-  "GUE_v2:transcription_factor_prediction_mouse_2",
-  "mRNABench:rnahl-human",
-  "GUE_v2:epigenetic_marks_prediction_H3K4me3",
-  "genomic-benchmarks:human_ocr_ensembl",
-  "BEACON:MeanRibosomeLoading",
-  "nucleotide_benchmarks:splice_sites_donors",
-  "BEACON:CRISPROnTarget",
-  "OmniGenBench:pro_seq_m_esculenta",
-  "miRBench:AGO2_eCLIP_Manakov2022",
-  "mRNABench:translation-efficiency-mouse",
-]
+# The ten the leaderboard launches on are *not* here any more, and the reason is
+# the header above: which benchmarks are in the Core Set is the audit's finding
+# about the corpus, not a judgement of ours. `genomic-benchmarks-data` states it
+# through `list_core_set()`, and this repository pins the answer in
+# `core_set.csv` rather than restating it. See `README.md` in this directory.

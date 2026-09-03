@@ -1,0 +1,11 @@
+selection_rank,collection,dataset_name
+1,GUE_v2,transcription_factor_prediction_mouse_2
+2,mRNABench,rnahl-human
+3,GUE_v2,epigenetic_marks_prediction_H3K4me3
+4,genomic-benchmarks,human_ocr_ensembl
+5,BEACON,MeanRibosomeLoading
+6,nucleotide_benchmarks,splice_sites_donors
+7,BEACON,CRISPROnTarget
+8,OmniGenBench,pro_seq_m_esculenta
+9,miRBench,AGO2_eCLIP_Manakov2022
+10,mRNABench,translation-efficiency-mouse

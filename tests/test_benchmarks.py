@@ -128,3 +128,46 @@ def test_id_set_regenerates_offline():
     assert "BEACON:CRISPROnTarget:v1:test:0000000" in identifiers
     assert "BEACON:CRISPROnTarget:v1:test:0000415" in identifiers
     assert "BEACON:CRISPROnTarget:v1:test:0000416" not in identifiers
+
+
+def test_the_launch_set_is_the_pin_and_every_member_resolves():
+    """No names and no count -- the pin decides both, and it is a pin.
+
+    What is asserted is that reading it cannot go quietly wrong: every benchmark
+    it names exists in the registry, no benchmark is named twice, and the order
+    survives the read. Whether those are the right ten is not a question this
+    repository can answer, and `test_contract.py` is where it is asked of the
+    package that can.
+    """
+    launch = benchmarks.launch_set()
+    assert launch
+    assert len(set(launch)) == len(launch)
+    for benchmark_id in launch:
+        assert benchmarks.get(benchmark_id).benchmark_id == benchmark_id
+    assert launch == benchmarks._read_core_set()
+
+
+def test_a_hand_edited_core_set_pin_is_refused(monkeypatch):
+    """A duplicated rank would otherwise drop a benchmark on a sort.
+
+    The pin is regenerated, never edited, so the shapes that only a hand can
+    produce are the ones worth refusing: ranks that are not 1..N, and the same
+    benchmark twice.
+    """
+    def edited(name: str) -> str:
+        if name != "core_set.csv":
+            raise AssertionError(name)
+        return (
+            "selection_rank,collection,dataset_name\n"
+            "1,BEACON,CRISPROnTarget\n"
+            "1,BEACON,MeanRibosomeLoading\n"
+        )
+
+    monkeypatch.setattr(benchmarks, "_data_file", edited)
+    benchmarks._read_core_set.cache_clear()
+    try:
+        with pytest.raises(ValueError, match="regenerate"):
+            benchmarks._read_core_set()
+    finally:
+        monkeypatch.undo()
+        benchmarks._read_core_set.cache_clear()

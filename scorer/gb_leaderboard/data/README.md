@@ -1,14 +1,15 @@
 # Pinned data
 
-Three files. None of them is benchmark data — there is no ground truth anywhere in
+Four files. None of them is benchmark data — there is no ground truth anywhere in
 this repository, and there will not be: the corpus is 6.67 M rows across 234 split
-files and it belongs to `genomic-benchmarks-data`. What is here is 327 rows of
+files and it belongs to `genomic-benchmarks-data`. What is here is 337 rows of
 identity and decision, which is what lets `gb-leaderboard validate` run on a pull
 request with nothing installed and no network.
 
 | File | Rows | Who decides | Permanent? |
 |---|---|---|---|
 | `frozen_splits.csv` | 234 | the corpus | yes, as a pin |
+| `core_set.csv` | 10 | the corpus | yes, as a pin |
 | `leaderboard.toml` | — | this repository | yes |
 | `dataset_info_snapshot.csv` | 93 | the corpus | **no — see below** |
 
@@ -36,42 +37,89 @@ rather than a download of 324,171.
 `denied` for 32 and `unknown` for 24. It decides how a consumer gets the bytes, and
 step 2.9 is where the scorer learns to route on it.
 
+## `core_set.csv` — the second pin, and the only one with a live counterpart
+
+The ten benchmarks v1 launches on, in selection rank order, read by
+`benchmarks.launch_set()`.
+
+This list used to be `[launch]` in `leaderboard.toml`, and it was in the wrong
+file. That file's first line says everything in it is a judgement about the
+leaderboard rather than a property of the data, and Core Set membership is not:
+it is the audit's selection over the corpus — no `Fail` on any of the ten
+`genomic-benchmarks-qc` checks in any split, then greedy facet coverage at no more
+than two per collection. `genomic-benchmarks-data` owns that fact and states it as
+`gbd.list_core_set()`. Two copies of a list of ten names is two copies that can
+disagree about which benchmarks v1 launched on.
+
+**So why a copy at all?** For the reason `frozen_splits.csv` is one. Pinning the
+package has to keep pinning the exact set of benchmarks the leaderboard scores
+(`DATA_PACKAGE.md` section 5), and `benchmarks.registry()` resolves with nothing
+installed. A membership that followed whichever wheel happened to be installed
+would also make removal automatic, and `CONTRACT.md` section 8 says it is not:
+adding a benchmark is routine, removing one is not, because results computed
+against it stay up under the version they were computed on.
+
+What a version pin on the dependency would *not* do is keep the launch set still.
+The pin here is what does that; the version floor in `pyproject.toml` only makes
+sure there is something to compare against, and it is deliberately a floor rather
+than `==`.
+
+**Regenerate rather than edit**, the same rule as above:
+
+    scripts/regenerate_core_set.py            # rewrite it
+    scripts/regenerate_core_set.py --check    # exit 1 if it has drifted
+
+`tests/test_contract.py` is the same comparison inside the test suite, and it is
+the only thing that notices when the audit reselects: `gbd.schema_version()` does
+not move when the membership does, because the shape of the metadata is unchanged.
+It skips when the package is not installed, which is why `--check` exists as the
+same comparison with an exit code: the `contract` job in `.github/workflows/ci.yml`
+runs both, `--check` first, so that a half-finished install shows up as an exit
+code rather than as a file of tests that all skipped and left the job green. The
+failure message says which of the two changes happened, because an addition and a
+removal are not the same change.
+
 ## `leaderboard.toml` — the decisions that are ours
 
-Scoring splits, the positive class where the data does not name one, and the ten
-launch benchmarks. Each of these was asked of the data package in a first draft and
-withdrawn, because what the leaderboard scores is a judgement about the
-leaderboard: see `DATA_PACKAGE.md` sections 4.4 and 4.5.
+Scoring splits and the positive class where the data does not name one. Each of
+these was asked of the data package in a first draft and withdrawn, because what
+the leaderboard scores is a judgement about the leaderboard: see
+`DATA_PACKAGE.md` sections 4.4 and 4.5. The launch set was in here too and is not
+any more — see above for why it was the one item in the file that did not belong.
 
 ## `dataset_info_snapshot.csv` — a stand-in, and what deletes it
 
-**This file is temporary and should not outlive the next release of
-`genomic-benchmarks-data`.**
+**This file is temporary.** It carries the seven fields of `gbd.get_dataset_info()`
+that the scorer reads: `task_type` decides the public metric, `label_categories`
+decides which class a prediction is the score for, and the rest describe the
+benchmark. They were taken by hand from the seven collection JSONs in
+`GenBench2_paper/datasets/*/`.
 
-The scorer needs `task_type` to know its public metric and `label_categories` to
-know which class a prediction scores. Both come from `gbd.get_dataset_info()`, and
-that call cannot run today: `load_metadata()` reads
-`Path(__file__).parent.parent / "metadata"`, `metadata/` is in that repository's
-`.gitignore`, `shared/metadata/` is absent from disk, and the wheel force-includes
-only `../shared/core`. So `import genomic_benchmarks_data` succeeds and every call
-through it raises.
+It was written when the package could not answer at all — `load_metadata()` read a
+`metadata/` directory that was gitignored and absent from the wheel, so
+`import genomic_benchmarks_data` succeeded and every call through it raised.
+**That has cleared.** The package ships seven collection files inside the wheel and
+`get_dataset_info()` answers for all 93 datasets. Two of the three things that were
+waiting on it have happened:
 
-Rather than leave 2.4 and 2.5 unwritten until that lands, this file carries the
-seven fields the scorer reads, taken verbatim from the seven collection JSONs in
-`GenBench2_paper/datasets/*/` — which are the same files
-`DATA_PACKAGE.md` section 2.1 asks to be committed into the package.
+1. `truth.dataset_info()` resolves through `gbd.get_dataset_info()` when the package
+   is installed, with no change to its callers, and returns which route it took.
+2. The contract test compares the two field by field — 93 benchmarks by seven
+   fields — so a value that moved is a failure naming the benchmark and the field
+   rather than a silently different published number. It passes as of writing,
+   which means deleting this file would not move any number the scorer produces.
 
-`gb_leaderboard.truth` prefers the real API and falls back to this snapshot,
-loudly. Three things happen when the metadata lands:
+The third is to **delete this file** and the `_read_dataset_info()` fallback with
+it, and it has not happened, for a different reason than the one written here
+originally. `benchmarks.registry()` reads this snapshot, and reading it with
+nothing installed is what makes `gb-leaderboard validate` runnable on a pull
+request. Deleting it makes the data package a hard dependency of building the
+registry at all. That is correct once the package *is* an ordinary dependency, and
+today it is not: it is private, not on PyPI, and CI reaches it only with a token
+(`.github/workflows/ci.yml`). So the precondition for deletion is that the package
+is installable like any other, not that its metadata landed.
 
-1. `truth.dataset_info()` starts resolving through `gbd.get_dataset_info()`, with
-   no change to its callers.
-2. The contract test (step 2.6) compares the two field by field, so a value that
-   moved is a test failure naming the field rather than a silently different
-   published number.
-3. **Delete this file** and the `_read_dataset_info()` fallback with it.
-
-Until then, every number this repository computes is computed against a snapshot
-of metadata rather than against the package, and no published result row should
-claim otherwise. That is the reason the plan puts scoring code first and published
-numbers after the upload.
+Until then, every number this repository computes is computed through a copy of the
+package's metadata rather than through the package. The difference from where this
+file started is that the copy is now compared: it is a pin like the two above, and
+the same job that checks those checks this.

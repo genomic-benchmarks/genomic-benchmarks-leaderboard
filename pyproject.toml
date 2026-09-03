@@ -33,7 +33,21 @@ dependencies = [
 # is not on PyPI yet, so a hard dependency would make this package uninstallable;
 # `gb_leaderboard.truth` is the only module that imports it and it raises a message
 # naming DATA_PACKAGE.md when it cannot. Install from a checkout.
-data = ["genomic-benchmarks-data"]
+#
+# A floor, never `==`. Pinning a library to one version of another library stops it
+# co-installing with anything else that depends on the same package, and it is not
+# what keeps the launch set from moving — `data/core_set.csv` is, because that is
+# what `benchmarks.launch_set()` reads. The floor's job is that
+# `truth.core_set()` has something to call; the exact version belongs in whatever
+# lockfile scores a published number, and in the `data_package_version` field every
+# result row already carries.
+#
+# 0.0.1 is the first build carrying `list_core_set()` and also the version before
+# it, because the package has never been released and the number has not moved. So
+# the floor cannot express "a build that has it" yet, and `truth.core_set()` checks
+# for the function instead. Raise this to the first released version that carries
+# it and that check becomes belt and braces.
+data = ["genomic-benchmarks-data>=0.0.1"]
 
 [project.scripts]
 gb-leaderboard = "gb_leaderboard.cli:main"
@@ -41,13 +55,14 @@ gb-leaderboard = "gb_leaderboard.cli:main"
 [tool.setuptools.packages.find]
 where = ["scorer"]
 
-# The pinned snapshot and the leaderboard's own config are read through
+# The pins and the leaderboard's own config are read through
 # `importlib.resources`, so they have to arrive in the wheel. Naming them rather
-# than globbing `data/*`: this directory holds three files by design and no
-# benchmark data ever, and a glob would quietly ship a fourth.
+# than globbing `data/*`: this directory holds four files by design and no
+# benchmark data ever, and a glob would quietly ship a fifth.
 [tool.setuptools.package-data]
 gb_leaderboard = [
   "data/frozen_splits.csv",
+  "data/core_set.csv",
   "data/dataset_info_snapshot.csv",
   "data/leaderboard.toml",
 ]

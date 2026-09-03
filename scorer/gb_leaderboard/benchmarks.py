@@ -7,17 +7,23 @@ prose. The rename that motivated it — `genomic-benchmarks_v1` to
 `genomic-benchmarks`, which rewrites every sequence ID in that collection — was
 found in 24 places by a grep that a first pass had missed.
 
-Three files, and the difference between them is who decides:
+Four files, and the difference between them is who decides:
 
 `frozen_splits.csv`
     What the corpus froze: 234 splits, their row counts, their ID digests, their
     `split_hash`, and whether the split may be redistributed. Not ours to decide,
     and not ours to edit — regenerate it from `datasets/frozen_ids.csv`.
 
+`core_set.csv`
+    Which ten the leaderboard launches on, in selection rank order. Also not ours
+    to decide: the Core Set is the audit's selection over the corpus and the data
+    package states it through `gbd.list_core_set()`, so this is a pin of that
+    answer — regenerate it with `scripts/regenerate_core_set.py`.
+
 `leaderboard.toml`
-    What the leaderboard decided: which splits are scored, which class is
-    positive where the data does not say, and the ten launch benchmarks. Ours,
-    and deliberately not asked of the data package (DATA_PACKAGE.md 4.4, 4.5).
+    What the leaderboard decided: which splits are scored and which class is
+    positive where the data does not say. Ours, and deliberately not asked of the
+    data package (DATA_PACKAGE.md 4.4, 4.5).
 
 `dataset_info_snapshot.csv`
     A stand-in for `gbd.get_dataset_info()`, which cannot run yet. **Temporary.**
@@ -38,7 +44,7 @@ import json
 import tomllib
 from dataclasses import dataclass, field
 from importlib import resources
-from typing import Iterator
+from typing import Iterator, Sequence
 
 from . import ids
 
@@ -302,6 +308,35 @@ def config() -> dict:
     return tomllib.loads(_data_file("leaderboard.toml"))
 
 
+@functools.lru_cache(maxsize=1)
+def _read_core_set() -> tuple[str, ...]:
+    """The pinned Core Set as benchmark IDs, in selection rank order.
+
+    The ranks are checked to be exactly 1..N and the members to be distinct. Both
+    are properties of what `gbd.list_core_set()` returns, so a file that fails
+    either was hand-edited rather than regenerated — and a duplicated rank would
+    otherwise resolve to whichever row sorted first and lose a benchmark quietly.
+    """
+    rows = list(csv.DictReader(_data_file("core_set.csv").splitlines()))
+    ranks = [int(row["selection_rank"]) for row in rows]
+    if sorted(ranks) != list(range(1, len(rows) + 1)):
+        raise ValueError(
+            f"core_set.csv has {len(rows)} rows and selection ranks {sorted(ranks)}, "
+            f"which are not 1..{len(rows)}. It is a pin, not a list to edit: "
+            f"regenerate it with scripts/regenerate_core_set.py."
+        )
+    ordered = sorted(rows, key=lambda row: int(row["selection_rank"]))
+    benchmark_ids = tuple(
+        f"{row['collection']}{ids.SEPARATOR}{row['dataset_name']}" for row in ordered
+    )
+    if len(set(benchmark_ids)) != len(benchmark_ids):
+        raise ValueError(
+            f"core_set.csv names the same benchmark twice: {list(benchmark_ids)}. "
+            f"Regenerate it with scripts/regenerate_core_set.py."
+        )
+    return benchmark_ids
+
+
 def _read_frozen_splits() -> dict[tuple[str, str], dict[str, Split]]:
     rows = csv.DictReader(_data_file("frozen_splits.csv").splitlines())
     out: dict[tuple[str, str], dict[str, Split]] = {}
@@ -421,16 +456,83 @@ def get(benchmark_id: str) -> Benchmark:
     )
 
 
+@functools.lru_cache(maxsize=1)
 def launch_set() -> tuple[str, ...]:
     """The ten Core Set benchmarks, in selection rank order.
+
+    Read from `data/core_set.csv`, which is a pin and not a list this repository
+    maintains: the Core Set is the audit's selection over the corpus, the data
+    package states it through `gbd.list_core_set()`, and `test_contract.py` is
+    what fails when the two stop agreeing. Regenerate the pin rather than editing
+    it — `scripts/regenerate_core_set.py`.
+
+    The pin exists rather than a live call for the same reason `frozen_splits.csv`
+    does: pinning the package has to keep pinning the exact set of benchmarks the
+    leaderboard scores (DATA_PACKAGE.md 5), and `registry()` resolves with nothing
+    installed and no network. Membership that followed whichever wheel happened to
+    be installed would also make removal automatic, which CONTRACT.md 8 says it
+    is not.
 
     Not sorted: rank 1 is `transcription_factor_prediction_mouse_2` and the order
     carries the facet-coverage argument (CONTRACT.md 8).
     """
-    benchmarks = tuple(config()["launch"]["benchmarks"])
-    for benchmark_id in benchmarks:
+    benchmark_ids = _read_core_set()
+    for benchmark_id in benchmark_ids:
         get(benchmark_id)
-    return benchmarks
+    return benchmark_ids
+
+
+def core_set_drift(stated: Sequence[tuple[str, str]]) -> str | None:
+    """How the pin differs from what the package now states, or `None`.
+
+    Takes the package's answer rather than fetching it, so this module stays
+    offline and `gb_leaderboard.truth` stays the only importer of
+    `genomic_benchmarks_data`. Both `test_contract.py` and
+    `scripts/regenerate_core_set.py` report through here, so a developer and CI
+    read the same sentence.
+
+    The two directions are not the same change and the message says which is
+    which (CONTRACT.md 8). A benchmark the package gained is routine: regenerate
+    and ship. A benchmark the package no longer names is not, because results
+    computed against it stay up under the version they were computed on — so that
+    difference needs a decision about the site before the pin moves. Rank alone
+    moving is the third case: the set is unchanged and the order that carries the
+    facet-coverage argument is not, which is a regenerate.
+    """
+    pinned = _read_core_set()
+    now = tuple(
+        f"{collection}{ids.SEPARATOR}{dataset_name}"
+        for collection, dataset_name in stated
+    )
+    if pinned == now:
+        return None
+
+    was, is_now = set(pinned), set(now)
+    gained = [entry for entry in now if entry not in was]
+    lost = [entry for entry in pinned if entry not in is_now]
+
+    if not gained and not lost:
+        return (
+            f"the Core Set holds the same {len(pinned)} benchmarks and their "
+            f"selection ranks have moved. Pinned order {list(pinned)}; the "
+            f"package now states {list(now)}. Regenerate the pin."
+        )
+
+    parts = []
+    if gained:
+        parts.append(
+            f"the package states {len(gained)} the pin does not have "
+            f"({', '.join(gained)}) — a routine addition, so regenerate the pin"
+        )
+    if lost:
+        parts.append(
+            f"the pin holds {len(lost)} the package no longer states "
+            f"({', '.join(lost)}) — removing a benchmark is not routine "
+            f"(CONTRACT.md 8), because results computed against it stay up under "
+            f"the version they were computed on. Decide what the site does with "
+            f"those results before regenerating"
+        )
+    return "; ".join(parts) + "."
 
 
 def redistribution_tier(benchmark_id: str, split: str | None = None) -> str:
