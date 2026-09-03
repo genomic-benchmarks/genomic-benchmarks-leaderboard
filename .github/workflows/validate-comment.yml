@@ -24,18 +24,25 @@ on:
     workflows: ["Validate submissions"]
     types: [completed]
 
+# `actions: read` is not spare: reaching an artefact of a *different* workflow
+# run, which is what `run-id` means, is an Actions API read and 403s without it.
+# Naming any permission sets every unnamed one to `none`, so this is one of the
+# two rather than an addition to the default token.
 permissions:
   pull-requests: write
+  actions: read
 
 jobs:
   comment:
     name: Post or update the report
     runs-on: ubuntu-latest
-    # A run that produced no artefact is one that failed before the validator,
-    # and there is nothing to say about a submission in that case.
+    # `workflow_run` also fires for the `push` and `workflow_dispatch` runs of the
+    # same workflow, and there is no pull request to comment on in those.
     if: github.event.workflow_run.event == 'pull_request'
 
     steps:
+      # Tolerated rather than fatal: a validate run cancelled before its upload
+      # step has no artefact, and there is then nothing to say about a submission.
       - name: Download the report
         id: download
         continue-on-error: true
@@ -44,6 +51,14 @@ jobs:
           name: validator-report
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Because a swallowed permission error and a genuinely absent artefact look
+      # the same from here, and the difference is the whole feature working or
+      # silently not. Without this the job is green having commented nothing.
+      - name: Say so when there was no report to post
+        if: steps.download.outcome != 'success'
+        run: |
+          echo "::warning title=No validator report to comment::Run ${{ github.event.workflow_run.id }} produced no validator-report artefact, so its pull request got no comment. A cancelled validate run is the benign cause; a 403 on the download means this job lost 'actions: read'."
 
       - name: Post it, editing the previous one rather than adding another
         if: steps.download.outcome == 'success'
