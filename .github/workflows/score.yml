@@ -1,0 +1,132 @@
+# What a merge to `main` does: regenerate the published files, and commit them.
+#
+# Plan step B1. `gb-leaderboard build` scores every submission into
+# `results/results.json`, `gb-leaderboard render` turns that into `RESULTS.md`
+# and the generated region of `README.md`, and anything that moved is committed
+# back. No human regenerates a published table by hand.
+#
+# **Why a merge and not a pull request.** Scoring needs the corpus, and the
+# largest scoring split is 324,171 rows; paying that on every push to a branch
+# would download it again each time. A pull request gets validation, which is
+# offline and cheap -- see `validate.yml`. Merge is where the cost is paid once.
+#
+# **What this job does not have, on purpose.** No `GB_LEADERBOARD_LOCAL_CORPUS`.
+# That variable is the maintainer route that reads the frozen corpus off one
+# filesystem in one building, and a row scored through it is marked
+# `truth_source: local_corpus` and is not reproducible by the person reading it.
+# `build` refuses to write such a row to the published file anyway, but the
+# variable is absent here so the question never arises.
+#
+# **The scoring half is dormant until the data package publishes**, and it
+# switches itself on. `truth.package_available()` is the same question
+# `gb_leaderboard` asks internally: does the package import *and* answer a call.
+# While the answer is no, this job renders and commits and says loudly that it
+# scored nothing. When the package is installed below, the answer becomes yes,
+# the build step runs, and a `not available yet` from it is a hard failure
+# rather than the expected state. Stage B is one `pip install` in this file.
+#
+# **A commit pushed with `GITHUB_TOKEN` does not start another workflow run.**
+# That is a GitHub rule and it is the reason this cannot loop -- but it also
+# means `ci.yml` never runs on the commit this job makes. Acceptable, because
+# the only thing `ci.yml` would check about it is that the generated files match
+# their sources, and this job is what generated them.
+name: Score on merge
+
+on:
+  push:
+    branches: [main]
+    # Everything the two generators read. Not `RESULTS.md` or `README.md`: those
+    # are what they write, and a hand edit to either is caught by `--check` on
+    # the pull request rather than quietly overwritten here.
+    paths:
+      - "submissions/**"
+      - "scorer/**"
+      - "results/results.json"
+      - ".github/workflows/score.yml"
+  # Also by hand: a maintainer regenerating after something upstream moved, and
+  # the way this file gets rehearsed on a branch before it is trusted on `main`.
+  workflow_dispatch:
+
+# The one job in this repository that writes. It needs it to push the tables it
+# just regenerated; nothing else here does.
+permissions:
+  contents: write
+
+# Two merges landing together must not both push a regenerated table. Serialised
+# rather than cancelled: a run killed between its commit and its push leaves the
+# work done and unpublished.
+concurrency:
+  group: score-on-merge-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  score:
+    name: Regenerate the published tables
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Stage B adds `genomic-benchmarks-data` here, and that is the whole
+      # change: the step below starts answering yes on its own.
+      - run: pip install -e .
+
+      - id: corpus
+        name: Can this run reach the corpus?
+        run: |
+          if python -c "import sys; from gb_leaderboard import truth; sys.exit(0 if truth.package_available() else 1)"; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "genomic-benchmarks-data answers, so submissions will be scored."
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            why="genomic-benchmarks-data is not installed here, so no submission"
+            why="$why was scored and results/results.json is unchanged. Every"
+            why="$why table still renders and still carries its QC line. This is"
+            why="$why the expected state until the data package publishes"
+            why="$why (plan step B1); .github/workflows/score.yml says what"
+            why="$why changes then."
+            echo "::warning title=Nothing was scored::$why"
+          fi
+
+      # Not `--allow-local` and not `--check`. This is the run that is allowed to
+      # write the published file, and a `not available yet` reaching it now means
+      # the install above half worked -- which is a failure, not a state to
+      # tolerate, because the step before it already established the corpus is
+      # reachable.
+      - name: Score every submission
+        if: steps.corpus.outputs.available == 'true'
+        run: gb-leaderboard build
+
+      # Always, including the runs that scored nothing. `results.json` is not the
+      # only input the tables have: the QC lines, the Core Set and the split pins
+      # all live in `scorer/`, so a change to one of those changes what renders
+      # without any submission moving.
+      - name: Render the tables
+        run: gb-leaderboard render
+
+      - name: Commit whatever moved
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results/results.json RESULTS.md README.md
+
+          # The ordinary outcome, and not a failure: a merge that changed no
+          # published number leaves nothing to commit. Said out loud so a green
+          # tick with no commit is legible rather than ambiguous.
+          if git diff --cached --quiet; then
+            echo "Nothing moved: the published files already match what the submissions and the pins render."
+            exit 0
+          fi
+
+          echo "Committing:"
+          git diff --cached --stat
+
+          # `HEAD:<the ref this ran on>` rather than a hard-coded `main`, so a
+          # rehearsal dispatched on a branch pushes to that branch.
+          git commit -m "published tables, regenerated from ${GITHUB_SHA:0:7}" \
+                     -m "Written by .github/workflows/score.yml. Edit a submission, not this."
+          git push origin "HEAD:${GITHUB_REF_NAME}"
