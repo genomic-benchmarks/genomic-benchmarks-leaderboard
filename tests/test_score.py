@@ -81,7 +81,10 @@ def a_run(benchmark_id: str, transform) -> dict[str, float]:
 
 
 def scored(tmp_path: Path, name: str, document: dict, runs: list[dict], **kwargs) -> dict:
-    directory = write_submission(tmp_path / name, document, predictions=runs)
+    # `name` is the method slug; the date is added here so every test can name
+    # what it is testing and none of them has to restate the directory
+    # convention, which `test_validate.py` is what checks.
+    directory = write_submission(tmp_path / f"2026-09-02-{name}", document, predictions=runs)
     validated = validate.load(directory)
     return score.score_submission(validated, draws=DRAWS, **kwargs)
 
@@ -252,12 +255,12 @@ def test_a_probability_submission_computes_them(tmp_path: Path, corpus: Path):
 
 def test_a_paired_comparison_is_attached_when_asked_for(tmp_path: Path, corpus: Path):
     good = write_submission(
-        tmp_path / "good",
+        tmp_path / "2026-09-02-good-method",
         a_submission(method_name="good"),
         predictions=[a_run(CLASSIFICATION, lambda index: float(index % 2))],
     )
     poor = write_submission(
-        tmp_path / "poor",
+        tmp_path / "2026-09-02-poor-method",
         a_submission(method_name="poor"),
         predictions=[a_run(CLASSIFICATION, lambda index: float((index + 1) % 2))],
     )
@@ -276,12 +279,12 @@ def test_a_paired_comparison_is_attached_when_asked_for(tmp_path: Path, corpus: 
 def test_a_comparison_across_benchmarks_is_refused(tmp_path: Path, corpus: Path):
     """A paired bootstrap resamples one set of rows, so there has to be one set."""
     mine = write_submission(
-        tmp_path / "mine",
+        tmp_path / "2026-09-02-mine",
         a_submission(),
         predictions=[a_run(CLASSIFICATION, lambda index: 0.5)],
     )
     theirs = write_submission(
-        tmp_path / "theirs",
+        tmp_path / "2026-09-02-theirs",
         a_submission(benchmark_id=REGRESSION, score_scale="unbounded"),
         predictions=[a_run(REGRESSION, lambda index: float(index))],
     )
@@ -298,7 +301,7 @@ def test_without_truth_it_raises_not_available_rather_than_invalid(
     tmp_path: Path, monkeypatch
 ):
     monkeypatch.delenv("GB_LEADERBOARD_LOCAL_CORPUS", raising=False)
-    directory = write_submission(tmp_path / "s")
+    directory = write_submission(tmp_path / "2026-09-02-a-method")
     validated = validate.load(directory)
     with pytest.raises(NotAvailableYet):
         score.score_submission(validated, draws=DRAWS)
@@ -308,7 +311,7 @@ def test_the_cli_scores_and_can_emit_json(tmp_path: Path, corpus: Path, capsys):
     from gb_leaderboard.cli import main
 
     directory = write_submission(
-        tmp_path / "s",
+        tmp_path / "2026-09-02-a-method",
         a_submission(),
         predictions=[a_run(CLASSIFICATION, lambda index: float(index % 2))],
     )
@@ -325,7 +328,7 @@ def test_the_cli_reports_a_missing_package_as_exit_three(tmp_path: Path, monkeyp
     from gb_leaderboard.cli import main
 
     monkeypatch.delenv("GB_LEADERBOARD_LOCAL_CORPUS", raising=False)
-    directory = write_submission(tmp_path / "s")
+    directory = write_submission(tmp_path / "2026-09-02-a-method")
     assert main(["score", str(directory)]) == 3
     assert "genomic-benchmarks-data" in capsys.readouterr().err
 

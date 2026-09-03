@@ -2,13 +2,14 @@
 
 Three subcommands, in the order a submission moves through them:
 
-    gb-leaderboard validate   # 2.4 — schema, ID set, numeric predictions
-    gb-leaderboard score      # 2.5 — public + secondary metrics, bootstrap CIs
-    gb-leaderboard build      # 2.7 — walk submissions/, write results/results.json
+    gb-leaderboard validate   # schema, ID set, numeric predictions
+    gb-leaderboard score      # public + secondary metrics, bootstrap CIs
+    gb-leaderboard build      # walk submissions/, write results/results.json
 
-`build` is not written yet and exits 3 naming the step that fills it in, so "this
-command does not exist yet" stays distinguishable from "your submission is bad"
-(exit 1) and from a usage error (exit 2).
+The exit codes carry a distinction the messages would otherwise have to make on
+their own: 1 means the submission is bad, 3 means this repository cannot do it yet
+— most often a corpus nobody else can fetch — and 4 means a committed generated
+file is not what its inputs build. `errors.py` states all four.
 """
 
 from __future__ import annotations
@@ -22,27 +23,11 @@ from .errors import (
     EXIT_INVALID,
     EXIT_NOT_IMPLEMENTED,
     EXIT_OK,
+    EXIT_STALE,
     EXIT_USAGE,
     NotAvailableYet,
+    SubmissionInvalid,
 )
-
-_PENDING = {
-    "build": (
-        "2.7",
-        "walk submissions/, score everything, and write results/results.json",
-    ),
-}
-
-
-def _pending(command: str) -> int:
-    step, what = _PENDING[command]
-    print(
-        f"gb-leaderboard {command}: not implemented yet.\n"
-        f"  step {step} fills this in — it will {what}.\n"
-        f"  see Leaderboard_plan.html, step {step}.",
-        file=sys.stderr,
-    )
-    return EXIT_NOT_IMPLEMENTED
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -80,7 +65,38 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
-    sub.add_parser("build", help="score every submission and write results/results.json")
+    p_build = sub.add_parser(
+        "build", help="score every submission and write results/results.json"
+    )
+    p_build.add_argument(
+        "--submissions",
+        metavar="DIR",
+        default=None,
+        help="where the submission directories are (default: submissions/)",
+    )
+    p_build.add_argument(
+        "--out",
+        metavar="FILE",
+        default=None,
+        help="where to write (default: results/results.json)",
+    )
+    p_build.add_argument(
+        "--check",
+        action="store_true",
+        help=(
+            "write nothing; exit 4 saying what moved if the committed file is not "
+            "what the submissions build"
+        ),
+    )
+    p_build.add_argument(
+        "--allow-local",
+        action="store_true",
+        help=(
+            "keep rows scored against a maintainer's checkout, and write them to "
+            "results/results.local.json, which the renderer does not read. Never "
+            "to the published file"
+        ),
+    )
 
     return parser
 
@@ -130,6 +146,56 @@ def _score(path: str, against: str | None, as_json: bool) -> int:
     return EXIT_OK
 
 
+def _build(
+    submissions: str | None, out: str | None, check: bool, allow_local: bool
+) -> int:
+    from . import build as build_module
+
+    root = build_module.SUBMISSIONS if submissions is None else submissions
+
+    try:
+        document = build_module.build(root)
+    except SubmissionInvalid as invalid:
+        print(
+            f"{invalid.submission}: {len(invalid.problems)} problem(s)", file=sys.stderr
+        )
+        for problem in invalid.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return EXIT_INVALID
+
+    rows = document["results"]
+
+    if check:
+        # Against the published file always, whatever --allow-local would have
+        # written. There is nothing to check about a file that is not committed.
+        difference = build_module.stale(document, build_module.RESULTS)
+        if difference is None:
+            print(f"{build_module.RESULTS.name}: up to date — {len(rows)} row(s)")
+            return EXIT_OK
+        print(
+            f"{build_module.RESULTS.name} is not what submissions/ builds: "
+            f"{difference}\n"
+            f"  run `gb-leaderboard build` and commit the result.",
+            file=sys.stderr,
+        )
+        return EXIT_STALE
+
+    default_out = build_module.LOCAL_RESULTS if allow_local else build_module.RESULTS
+    written = build_module.write(
+        document, default_out if out is None else out, allow_local=allow_local
+    )
+    print(f"{written}: {len(rows)} row(s)")
+    missing = build_module.core_set_without_rows(document)
+    if missing:
+        # Stated rather than warned. Ten empty tables is the launch state, and
+        # every one of them still carries its QC line.
+        print(
+            f"  {len(missing)} Core Set benchmark(s) with no entry: "
+            f"{', '.join(missing)}"
+        )
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -143,11 +209,12 @@ def main(argv: list[str] | None = None) -> int:
             return _validate(args.submission)
         if args.command == "score":
             return _score(args.submission, args.against, args.as_json)
-        return _pending(args.command)
+        return _build(args.submissions, args.out, args.check, args.allow_local)
     except NotAvailableYet as error:
         # Never the submitter's fault, so it must not read as a validation
-        # failure. Exit 3, the same code as an unimplemented command, because
-        # from CI's point of view that is what it is.
+        # failure. The two things that raise it are a corpus nobody can fetch and
+        # a data package that is not installed, and from CI's point of view both
+        # are "not yet" rather than "wrong".
         print(f"gb-leaderboard {args.command}: {error}", file=sys.stderr)
         return EXIT_NOT_IMPLEMENTED
 

@@ -15,13 +15,30 @@ The date is the submission date and the slug names the method. Both are part of 
 directory name so the history reads chronologically and two submissions of the same
 method never collide.
 
+The name is checked, not just conventional: `gb-leaderboard validate` refuses a
+directory it cannot read a date and a slug out of. The date is published as a column and
+it is deliberately *not* a field in `submission.yaml`, because a date somebody types
+about their own pull request is a date that can disagree with the pull request. The slug
+is lower case, alphanumeric, single hyphens.
+
+A directory starting with `_` or `.` is skipped, so a draft can sit in the tree without
+being published. Anything else is validated — a directory quietly passed over is a
+submission that never appears and whose author is never told why.
+
 Prediction files are `id,prediction` CSV, gzipped. The column is `prediction` rather
 than `score` because it carries a class score or a continuous value depending on the
 task; for classification it is the score for the benchmark's `positive_label`. Extra
 columns are ignored rather than rejected — a richer file is a valid file, and only a
 missing `id` or `prediction` is a failure.
 
-Nothing here is scored by hand. `gb-leaderboard validate` and `gb-leaderboard score`
-run in CI on the pull request, and `gb-leaderboard build` writes `results/results.json`.
+Nothing here is scored by hand. `gb-leaderboard validate` runs in CI on the pull
+request, holding no credential and executing nothing you wrote; on merge,
+`gb-leaderboard build` scores everything and writes `results/results.json` and
+`gb-leaderboard render` turns that into `RESULTS.md`.
 
-How to actually submit is written up in Phase 5, and no submissions are open yet.
+Submissions are accepted for the ten Core Set benchmarks only. One of the other 83
+included datasets is refused by name rather than as unknown — "not scored" and "not a
+benchmark" are different answers (`CONTRACT.md` §7).
+
+[CONTRIBUTING.md](../CONTRIBUTING.md) is how to actually submit. No submissions are
+open yet.

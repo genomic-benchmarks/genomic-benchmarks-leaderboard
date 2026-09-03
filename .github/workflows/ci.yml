@@ -55,6 +55,17 @@ jobs:
       # how a test stops running without anyone noticing.
       - run: python -m pytest -r s
 
+      # `results.json` is committed, so it can be out of date, and every number
+      # in RESULTS.md comes from it. Exit 4 says the file is not what
+      # submissions/ builds and names what moved.
+      #
+      # It passes with nothing installed because there is nothing to score:
+      # zero submissions build zero rows and the check is against an empty
+      # file. The first submission to arrive turns this into a job that needs
+      # the corpus, which is why scoring happens on merge and not here.
+      - name: results.json is what submissions/ builds
+        run: python -m gb_leaderboard.cli build --check
+
   wheel:
     name: The pins arrive in the wheel
     runs-on: ubuntu-latest

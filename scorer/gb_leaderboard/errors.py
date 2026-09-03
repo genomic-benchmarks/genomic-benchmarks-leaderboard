@@ -5,10 +5,14 @@ was found and what specifically was wrong, and the validator collects every prob
 it can before giving up rather than stopping at the first — a contributor should
 learn about four mistakes in one round trip, not four.
 
-Three exit codes, and the distinction is the point. `1` is a real validation
+Four exit codes, and the distinction is the point. `1` is a real validation
 failure: the submission is bad and the message says how. `2` is a usage error and
-belongs to argparse. `3` is a command that has not been written yet, so CI can tell
-`this is unimplemented` from `your submission is wrong` without reading prose.
+belongs to argparse. `3` is something this repository depends on not being
+reachable — an unwritten command, or a corpus nobody can fetch — so CI can tell
+`we cannot do this yet` from `your submission is wrong` without reading prose. `4`
+is a committed generated file not being what its inputs build, which is neither of
+the above: every submission can be good and the file still be from before the last
+one arrived.
 """
 
 from __future__ import annotations
@@ -19,6 +23,7 @@ EXIT_OK = 0
 EXIT_INVALID = 1
 EXIT_USAGE = 2
 EXIT_NOT_IMPLEMENTED = 3
+EXIT_STALE = 4
 
 
 @dataclass(frozen=True)
