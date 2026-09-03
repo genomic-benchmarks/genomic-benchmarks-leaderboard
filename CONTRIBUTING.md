@@ -5,10 +5,12 @@ reads two kinds of file, `submission.yaml` and gzipped `id,prediction` CSV, and
 that is the whole security model of this format. It is worth more than any feature
 that would erode it, so predictions are never notebooks, containers or weights.
 
-**Submissions are not open yet.** The route below works and is tested; it starts
-accepting entries when the corpus is fetchable by the person reading a score. Until
-then a number computed here cannot be reproduced by you, and this project does not
-publish those.
+**Submissions are not open yet.** The route below works and is tested: the eleven
+directories under `submissions/` came through it, a maintainer random baseline with
+one entry per table. It starts accepting entries from anyone else when the corpus is
+fetchable by the person reading a score. Until then a number computed here cannot be
+reproduced by you and this project does not publish those — which is why those eleven
+directories are committed and not one of their scores is in [RESULTS.md](RESULTS.md).
 
 ## The route
 
@@ -57,8 +59,12 @@ publish those.
 
    ```
    pip install -e .
-   gb-leaderboard validate submissions/2026-09-03-kmer-logreg
+   gb-leaderboard validate submissions/2026-09-04-random-baseline-beacon-crisprontarget-test
    ```
+
+   That path is a real directory — the maintainer baseline — so the command runs
+   before you have written anything, and shows you what the validator says about a
+   submission it accepts.
 
 5. **Open the pull request.** CI runs the same `validate` and comments its report.
    It collects every problem before giving up, so one round trip tells you about <!-- vocab-ok: flaw # the validator's own term for a malformed submission file, not a claim about a dataset -->

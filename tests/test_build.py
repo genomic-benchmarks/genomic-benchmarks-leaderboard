@@ -392,3 +392,114 @@ def test_the_cli_says_which_core_set_benchmarks_have_no_entry(
     out = capsys.readouterr().out
     assert "9 Core Set benchmark(s) with no entry" in out
     assert CLASSIFICATION not in out
+
+
+# --- what --check can still say when nothing can be scored -----------------
+#
+# The state these cover is the prototype's ordinary one and lasts until the
+# corpus is fetchable (`Leaderboard_prototype_plan.md` section 5): submissions are
+# in the repository, `results/results.json` has no row for them yet, and the
+# offline CI job cannot score a single one. `--check` has to stay a gate through
+# that without being red about it, and without quietly becoming a check of
+# nothing.
+
+
+@pytest.fixture
+def no_corpus(monkeypatch):
+    """Neither route to the truth. `local_route_only` has already refused the package."""
+    monkeypatch.delenv("GB_LEADERBOARD_LOCAL_CORPUS", raising=False)
+
+
+def _published(path: Path, *keys: tuple[str, str, str]) -> Path:
+    """A `results.json` holding rows with these identities and nothing else."""
+    path.write_text(
+        json.dumps(
+            {
+                "schema_version": build.SCHEMA_VERSION,
+                "results": [
+                    {
+                        "benchmark_id": benchmark_id,
+                        "scoring_split": split,
+                        "submission": submission,
+                    }
+                    for benchmark_id, split, submission in keys
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_membership_answers_without_scoring_anything(tmp_path: Path, no_corpus):
+    root = submissions(tmp_path, ("2026-09-02-kmer-logreg", a_submission()))
+    results = _published(tmp_path / "results.json")
+    orphaned, awaiting = build.membership(root, results)
+    assert orphaned == []
+    assert awaiting == [f"{CLASSIFICATION}[test]/2026-09-02-kmer-logreg"]
+
+
+def test_a_row_whose_submission_is_not_in_the_repository_is_orphaned(
+    tmp_path: Path, no_corpus
+):
+    """The half of `--check` that survives with no corpus, and the reason it does.
+
+    A published row naming a directory nobody can find cannot be checked against
+    anything, and no amount of waiting for an upload changes that.
+    """
+    root = submissions(tmp_path, ("2026-09-02-kmer-logreg", a_submission()))
+    results = _published(
+        tmp_path / "results.json", (CLASSIFICATION, "test", "2026-08-01-vanished")
+    )
+    orphaned, awaiting = build.membership(root, results)
+    assert orphaned == [f"{CLASSIFICATION}[test]/2026-08-01-vanished"]
+    assert awaiting == [f"{CLASSIFICATION}[test]/2026-09-02-kmer-logreg"]
+
+
+def test_check_passes_without_a_corpus_and_says_what_it_did_not_check(
+    tmp_path: Path, no_corpus, monkeypatch, capsys
+):
+    monkeypatch.setattr(build, "RESULTS", _published(tmp_path / "results.json"))
+    root = submissions(tmp_path, ("2026-09-02-kmer-logreg", a_submission()))
+
+    assert cli.main(["build", "--submissions", str(root), "--check"]) == 0
+    out = capsys.readouterr().out
+    assert "1 submission(s) not scored yet" in out
+    assert "no published value was recompared" in out
+    assert "2026-09-02-kmer-logreg" in out
+
+
+def test_check_without_a_corpus_still_fails_on_an_orphaned_row(
+    tmp_path: Path, no_corpus, monkeypatch, capsys
+):
+    monkeypatch.setattr(
+        build,
+        "RESULTS",
+        _published(
+            tmp_path / "results.json", (CLASSIFICATION, "test", "2026-08-01-vanished")
+        ),
+    )
+    root = submissions(tmp_path, ("2026-09-02-kmer-logreg", a_submission()))
+    assert cli.main(["build", "--submissions", str(root), "--check"]) == 4
+    assert "2026-08-01-vanished" in capsys.readouterr().err
+
+
+def test_a_malformed_submission_outranks_an_unreachable_corpus(
+    tmp_path: Path, no_corpus, capsys
+):
+    """Exit 1 before exit 3, whichever directory the walk reaches first.
+
+    Every submission is validated before any is scored, so a build against a
+    corpus nobody can fetch still reports the submitter's mistake rather than
+    ours. The valid submission sorts first by name, which is what would have made
+    the scorer raise before the broken one was ever read.
+    """
+    root = submissions(tmp_path, ("2026-09-02-fine", a_submission()))
+    write_submission(root / "2026-09-03-broken", a_submission(runs=9))
+
+    with pytest.raises(SubmissionInvalid) as raised:
+        build.build(root, draws=DRAWS)
+    assert {problem.where.split("/")[0] for problem in raised.value.problems} == {
+        "2026-09-03-broken"
+    }
+    assert cli.main(["build", "--submissions", str(root), "--check"]) == 1

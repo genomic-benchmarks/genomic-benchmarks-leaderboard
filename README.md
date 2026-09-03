@@ -136,7 +136,10 @@ benchmarks spanning all seven collections, six binary and four regression.
 
 A score is published only once the corpus it was computed against is fetchable by the
 person reading it. Until then `gb-leaderboard build` refuses to write a row scored
-against a maintainer's checkout, so the tables can be empty but not misleading.
+against a maintainer's checkout, so the tables can be empty but not misleading. The
+only submission that exists is the maintainer random baseline under `submissions/` —
+the floor, and the worked example of the format — and it is that rule, not an empty
+`submissions/`, that keeps its scores out of the tables.
 
 ## License
 

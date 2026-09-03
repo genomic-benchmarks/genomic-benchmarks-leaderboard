@@ -122,26 +122,80 @@ def build(root: Path | str | None = None, *, draws: int | None = None) -> dict:
     which is what lets the tables be published empty -- every one of them still
     carries the QC line, and that is a measured floor a submission has to beat.
     """
+    rows = [row(validated, draws=draws) for validated in validated_submissions(root)]
+    # Identity, not score. See the module docstring.
+    rows.sort(key=lambda r: (r["benchmark_id"], r["scoring_split"], r["submission"]))
+    return {"schema_version": SCHEMA_VERSION, "results": rows}
+
+
+def validated_submissions(root: Path | str | None = None) -> list[validate.ValidatedSubmission]:
+    """Every submission under `root`, validated, or `SubmissionInvalid` for all of them.
+
+    Every directory is validated before any is scored, and that order is the point
+    rather than a detail. Scoring is what needs a corpus, so a build against an
+    unreachable one would otherwise stop at the first submission and report `not
+    available yet` while a malformed directory further down went unmentioned. The
+    submitter's mistake outranks ours: exit 1 before exit 3, which is what
+    `cli.py` says the codes mean.
+    """
     root = SUBMISSIONS if root is None else root
     problems: list[Problem] = []
-    rows = []
+    validated: list[validate.ValidatedSubmission] = []
     for directory in submission_dirs(root):
-        validated, found = validate.check(directory)
+        found_submission, found = validate.check(directory)
         if found:
             problems += [
                 Problem(f"{directory.name}/{problem.where}", problem.message)
                 for problem in found
             ]
             continue
-        assert validated is not None
-        rows.append(row(validated, draws=draws))
+        assert found_submission is not None
+        validated.append(found_submission)
 
     if problems:
         raise SubmissionInvalid(str(Path(root)), problems)
+    return validated
 
-    # Identity, not score. See the module docstring.
-    rows.sort(key=lambda r: (r["benchmark_id"], r["scoring_split"], r["submission"]))
-    return {"schema_version": SCHEMA_VERSION, "results": rows}
+
+def membership(
+    root: Path | str | None = None, path: Path | str | None = None
+) -> tuple[list[str], list[str]]:
+    """What `--check` can still establish when nothing can be scored.
+
+    Returns `(orphaned, awaiting)`: rows in the committed file that no submission
+    produces, and submissions the file has no row for. Validation is offline by
+    construction -- the ID check regenerates from the pin -- so this answers on a
+    checkout with no corpus, no package and no network, which is exactly where
+    `build()` cannot.
+
+    The asymmetry between the two is deliberate and is the prototype's own
+    boundary (`Leaderboard_prototype_plan.md` section 5). An orphaned row is a
+    defect however the build was run: it names a submission that is not in the
+    repository, so nobody can check the number against anything. A submission with
+    no row is the ordinary state of a merged entry that is waiting for a corpus a
+    reader can fetch, and calling that stale would make the offline job red for as
+    long as the prototype is honest about not publishing a score.
+    """
+    keys = {_key(_identity(validated)) for validated in validated_submissions(root)}
+    rows = {_key(row) for row in published(path)}
+    return sorted(rows - keys), sorted(keys - rows)
+
+
+def published(path: Path | str | None = None) -> list[dict]:
+    """The rows in the committed file, or none when there is no readable file.
+
+    Tolerant on purpose, and only here: the caller is `membership()`, which runs
+    where nothing can be scored and whose job is to report rather than to raise.
+    `render.read_results()` is the strict reader, and it is the one a published
+    table is built through.
+    """
+    path = RESULTS if path is None else Path(path)
+    if not path.is_file():
+        return []
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("results", [])
+    except json.JSONDecodeError:
+        return []
 
 
 def unpublishable(document: dict) -> list[tuple[str, str]]:
@@ -256,6 +310,15 @@ def stale(document: dict, path: Path | str | None = None) -> str | None:
 
 def _key(row: dict) -> str:
     return f"{row['benchmark_id']}[{row['scoring_split']}]/{row['submission']}"
+
+
+def _identity(validated: validate.ValidatedSubmission) -> dict:
+    """The three fields `_key` reads, off a submission that has not been scored."""
+    return {
+        "benchmark_id": validated.benchmark_id,
+        "scoring_split": validated.scoring_split,
+        "submission": validated.directory,
+    }
 
 
 def core_set_without_rows(document: dict) -> list[str]:

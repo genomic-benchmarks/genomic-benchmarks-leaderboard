@@ -178,6 +178,13 @@ def _build(
         for problem in invalid.problems:
             print(f"  {problem}", file=sys.stderr)
         return EXIT_INVALID
+    except NotAvailableYet as unavailable:
+        # Only `--check` has anything left to do without a corpus. A build that
+        # was asked to write a file has to reach the truth, and saying so with
+        # exit 3 is the whole point of that code.
+        if not check:
+            raise
+        return _check_membership(root, unavailable)
 
     rows = document["results"]
 
@@ -209,6 +216,47 @@ def _build(
             f"  {len(missing)} Core Set benchmark(s) with no entry: "
             f"{', '.join(missing)}"
         )
+    return EXIT_OK
+
+
+def _check_membership(root: str, unavailable: NotAvailableYet) -> int:
+    """`build --check` on a checkout that cannot score, which is most of them.
+
+    Every published number needs a corpus, so on a fork's pull request nothing can
+    be recomputed and the gate has to say what it did check rather than pass
+    quietly. What survives is membership: `results.json` may hold no row that no
+    submission produces. The other direction is not a failure — a merged
+    submission with no row yet is the prototype's ordinary state until the corpus
+    is fetchable (`Leaderboard_prototype_plan.md` section 5), and treating it as
+    staleness would make the offline job red for being honest.
+    """
+    from . import build as build_module
+
+    orphaned, awaiting = build_module.membership(root)
+    if orphaned:
+        print(
+            f"{build_module.RESULTS.name} holds {len(orphaned)} row(s) that no "
+            f"submission produces: {', '.join(orphaned)}\n"
+            f"  Published results do not move, so a row whose submission is not in "
+            f"the repository cannot be checked against anything.",
+            file=sys.stderr,
+        )
+        return EXIT_STALE
+
+    print(
+        f"{build_module.RESULTS.name}: {len(build_module.published())} published row(s), "
+        f"{len(awaiting)} submission(s) not scored yet"
+    )
+    # Loud rather than silent, for the reason the `contract` job in ci.yml gives
+    # about a skip: a check that ran against nothing must not read as one that
+    # passed. Only the first line of the reason — the rest names install routes
+    # that are not this job's to take.
+    print(
+        f"  Nothing was scored, so no published value was recompared: "
+        f"{str(unavailable).splitlines()[0]}"
+    )
+    for name in awaiting:
+        print(f"    awaiting a score: {name}")
     return EXIT_OK
 
 

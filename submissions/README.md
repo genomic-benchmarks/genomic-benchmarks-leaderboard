@@ -40,5 +40,9 @@ Submissions are accepted for the ten Core Set benchmarks only. One of the other 
 included datasets is refused by name rather than as unknown — "not scored" and "not a
 benchmark" are different answers (`CONTRACT.md` §7).
 
-[CONTRIBUTING.md](../CONTRIBUTING.md) is how to actually submit. No submissions are
-open yet.
+[CONTRIBUTING.md](../CONTRIBUTING.md) is how to actually submit. Community
+submissions are not open yet. The eleven directories here are one maintainer
+baseline — a uniform random draw, one entry per table — written by
+`scripts/make_random_baseline.py` and regenerated from its seeds by CI, so a
+hand-edited prediction fails the build rather than getting published. It is the
+floor a method has to clear, and the worked example of everything above.

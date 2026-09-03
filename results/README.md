@@ -10,9 +10,13 @@ Ten benchmarks at launch keeps the file small. One file, not one per benchmark:
 sharding a handful of rows buys nothing, and the renderer reads them all at once
 anyway. Revisit at a hundred entries.
 
-It exists and holds no rows. That is the launch state rather than a placeholder: the
-ten tables render empty, each under its QC line, and that line is a measured floor a
-submission has to beat.
+It exists and holds no rows, and `submissions/` is not empty. Those two facts belong
+together: the eleven maintainer baseline directories score, but only against a
+checkout on a maintainer's machine, and `truth_source: local_corpus` is not
+publishable. The gap between a full `submissions/` and an empty `results.json` is the
+rule below being enforced rather than an oversight. So the eleven tables render
+empty, each under its QC line, and that line is a measured floor a submission has to
+beat.
 
 Every row records the scorer's own version, the dataset version, the data package
 version, the `split_hash`, the scoring split and the run count. A published number that
