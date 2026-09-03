@@ -1,0 +1,12 @@
+{
+  "pipeline": "dataset_audit",
+  "run_label": "2026-08-27_corpus-rollups",
+  "source": "runs/dataset_audit/published/audit/dataset_level_summary.csv",
+  "source_sha256": "060f3000428907b94c24077aa249ac93d534a1deb4ab68a9e5a4cbd8d67b5bd4",
+  "source_rows": 93,
+  "source_columns": 42,
+  "snapshot_rows": 93,
+  "snapshot_columns": 30,
+  "snapshotted": "2026-09-03",
+  "generated_by": "scripts/regenerate_qc_snapshot.py"
+}
