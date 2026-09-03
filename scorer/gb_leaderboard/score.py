@@ -62,10 +62,7 @@ def score_submission(
     runs = [_predictions_in_order(run, order) for run in submission.runs]
 
     per_run_public = [metrics.public_value(task, held, run) for run in runs]
-    indices = metrics.draw_indices(task, held, draws=draws, seed=seed)
-    interval = metrics.bootstrap(
-        task, held, runs, draws=draws, seed=seed, indices=indices
-    )
+    interval = metrics.bootstrap(task, held, runs, draws=draws, seed=seed)
 
     # The published value is the mean over runs, which for a single run is that
     # run. The interval resamples the same statistic, so the two are about the

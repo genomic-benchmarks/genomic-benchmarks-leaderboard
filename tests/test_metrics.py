@@ -10,6 +10,7 @@ drawn the same way, and the thing that makes these comparable to the ones
 from __future__ import annotations
 
 import math
+import types
 
 import numpy as np
 import pytest
@@ -168,7 +169,10 @@ def test_draw_indices_consumes_the_generator_in_the_published_order():
     0.9015. This test is what stops that being refactored away.
     """
     labels = np.array([1] * 30 + [0] * 70)
-    mine = metrics.draw_indices("binary_classification", labels, draws=25, seed=0)
+    # Stacked here and nowhere in the scorer: this test wants random access to
+    # compare against the reference, and `draw_indices` yields one draw at a time
+    # so that the largest split does not need 5.2 GB of them at once.
+    mine = np.stack(list(metrics.draw_indices("binary_classification", labels, draws=25, seed=0)))
     assert np.array_equal(mine, reference_stratified_draws(labels, 25, 0))
 
     rng = np.random.default_rng(0)
@@ -185,8 +189,41 @@ def test_a_stratified_draw_always_holds_both_classes():
 
 
 def test_a_regression_draw_resamples_rows_freely():
-    indices = metrics.draw_indices("regression", np.arange(50.0), draws=10, seed=0)
-    assert indices.shape == (10, 50)
+    indices = list(metrics.draw_indices("regression", np.arange(50.0), draws=10, seed=0))
+    assert len(indices) == 10
+    assert all(take.shape == (50,) for take in indices)
+
+
+def test_draw_indices_holds_one_draw_at_a_time():
+    """What stops 2000 x 324,171 int64 being materialised again.
+
+    Stacked, that is 5.2 GB for `miRBench:AGO2_eCLIP_Manakov2022` test alone, and
+    a GitHub-hosted runner has 7 GB in total — so scoring the largest split on
+    merge depends on this staying a generator. Measured end to end on that split
+    with `/usr/bin/time -v`: 10.5 GB peak resident stacked, 944 MB yielded.
+
+    The numbers do not move either way. This is the same generator consumed in the
+    same order, which is what the test above pins.
+    """
+    drawing = metrics.draw_indices("regression", np.arange(50.0), draws=2000, seed=0)
+    assert isinstance(drawing, types.GeneratorType)
+    take = next(drawing)
+    assert take.shape == (50,)
+
+
+def test_a_single_class_split_compares_as_nothing_rather_than_as_zero():
+    """No draws, and no observed difference to report either.
+
+    A paired difference of two undefined AUROCs is not 0.0, and `crosses_zero:
+    None` is how the row says the comparison was not made rather than made and
+    inconclusive.
+    """
+    result = metrics.paired_bootstrap(
+        "binary_classification", np.ones(8), SEPARABLE, REVERSED, draws=50
+    )
+    assert result["difference"] is None
+    assert result["low"] is None and result["high"] is None
+    assert result["crosses_zero"] is None
 
 
 def test_a_single_class_split_yields_no_draws_and_a_nan_interval():

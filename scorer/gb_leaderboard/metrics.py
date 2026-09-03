@@ -289,23 +289,35 @@ def public_value(task: str, truth, predictions) -> float:
 
 
 def draw_indices(task: str, truth, draws: int = N_BOOTSTRAP, seed: int = BOOTSTRAP_SEED):
-    """The row indices of every bootstrap draw, as one array of shape (draws, n).
-
-    Materialised rather than generated per metric, and this is the load-bearing
-    detail for two of the four properties: the same indices are reused across the
-    runs of a multi-run entry and across the two entries of a comparison, which is
-    what makes the seed spread and the paired difference paired rather than merely
-    both bootstrapped.
+    """The row indices of each bootstrap draw, one array of shape (n,) at a time.
 
     **Drawn one row at a time rather than as one vectorised call**, which looks
     like a pessimisation and is not. It is the order `qc_baseline` consumes the
     generator in, and consuming it in that order is what makes the interval this
-    returns the *same* interval that run published rather than a statistically
+    yields the *same* interval that run published rather than a statistically
     equivalent one. Checked: on `GUE_v2:transcription_factor_prediction_mouse_2`
     test this reproduces `auroc_lo` 0.8277782941701368 and `auroc_hi`
     0.9011377156454492 from `baseline_results.csv` exactly, where the vectorised
     form gives 0.8246 and 0.9015. Both are honest intervals; only one of them lets
     a leaderboard row and a manuscript figure be compared without a caveat.
+
+    **Yielded rather than stacked into one (draws, n) array**, which is the same
+    numbers in the same order and is not a detail on the largest split. 2000 draws
+    over `miRBench:AGO2_eCLIP_Manakov2022` test is 2000 x 324,171 int64, 5.2 GB
+    held at once, and a GitHub-hosted runner has 7 GB in total. Yielding holds one
+    draw, 2.6 MB. Measured on that split: the whole scoring run peaked at 10.5 GB
+    stacked and 944 MB yielded, which is the difference between a job a runner
+    kills and one it finishes.
+
+    What every caller has to keep doing is use each draw for *all* of the runs of
+    an entry, and for both entries of a comparison, before asking for the next one.
+    That is what makes the seed spread and the paired difference paired rather
+    than merely both bootstrapped, and with a generator it is the loop body that
+    holds the property rather than a shared array. A caller that stacks these back
+    up to get random access has reintroduced the 5.2 GB.
+
+    A single-class split yields nothing at all: there is no AUROC to resample, and
+    a caller distinguishes that from every draw coming back non-finite.
     """
     truth = np.asarray(truth)
     rng = np.random.default_rng(seed)
@@ -314,19 +326,17 @@ def draw_indices(task: str, truth, draws: int = N_BOOTSTRAP, seed: int = BOOTSTR
         positives = np.flatnonzero(truth == 1)
         negatives = np.flatnonzero(truth != 1)
         if positives.size == 0 or negatives.size == 0:
-            return np.empty((0, n), dtype=np.int64)
-        return np.stack(
-            [
-                np.concatenate(
-                    [
-                        rng.choice(positives, positives.size, replace=True),
-                        rng.choice(negatives, negatives.size, replace=True),
-                    ]
-                )
-                for _ in range(draws)
-            ]
-        )
-    return np.stack([rng.choice(n, n, replace=True) for _ in range(draws)])
+            return
+        for _ in range(draws):
+            yield np.concatenate(
+                [
+                    rng.choice(positives, positives.size, replace=True),
+                    rng.choice(negatives, negatives.size, replace=True),
+                ]
+            )
+        return
+    for _ in range(draws):
+        yield rng.choice(n, n, replace=True)
 
 
 def bootstrap(
@@ -336,31 +346,32 @@ def bootstrap(
     *,
     draws: int = N_BOOTSTRAP,
     seed: int = BOOTSTRAP_SEED,
-    indices=None,
 ) -> Interval:
     """A percentile interval for the public metric, resampling scoring-split rows.
 
     `predictions` may be one run's predictions or a list of several. With several,
     the statistic resampled is the mean of the per-run metric — the same statistic
-    the table publishes — and every run sees the same resampled rows in a draw.
+    the table publishes — and every run sees the same resampled rows in a draw,
+    which is the property the loop below is written to hold.
     """
     truth = np.asarray(truth)
     runs = _as_runs(predictions)
-    if indices is None:
-        indices = draw_indices(task, truth, draws=draws, seed=seed)
-    indices = np.asarray(indices)
-    if indices.size == 0:
-        return Interval(NAN, NAN, draws=draws, seed=seed, kind=_kind(task))
 
     metric = FUNCTIONS[task]
     from . import benchmarks
 
     function = metric[benchmarks.PUBLIC_METRIC[task]]
 
-    values = np.empty(len(indices))
-    for draw, take in enumerate(indices):
-        per_run = [function(truth[take], run[take]) for run in runs]
-        values[draw] = float(np.mean(per_run))
+    # Appended rather than written into a preallocated array of length `draws`:
+    # the generator is what decides how many draws there are, and on a
+    # single-class split that is none.
+    values = np.asarray(
+        [
+            float(np.mean([function(truth[take], run[take]) for run in runs]))
+            for take in draw_indices(task, truth, draws=draws, seed=seed)
+        ],
+        dtype=float,
+    )
     usable = values[np.isfinite(values)]
     if usable.size == 0:
         return Interval(NAN, NAN, draws=draws, seed=seed, kind=_kind(task))
@@ -396,31 +407,46 @@ def paired_bootstrap(
     truth = np.asarray(truth)
     runs_a = _as_runs(predictions_a)
     runs_b = _as_runs(predictions_b)
-    indices = draw_indices(task, truth, draws=draws, seed=seed)
 
     from . import benchmarks
 
     function = FUNCTIONS[task][benchmarks.PUBLIC_METRIC[task]]
 
-    if indices.size == 0:
+    # Both entries are scored inside the loop on the draw in hand, which is what
+    # "paired" means here and is the whole reason this function exists rather than
+    # two calls to `bootstrap`.
+    differences = []
+    for take in draw_indices(task, truth, draws=draws, seed=seed):
+        held = truth[take]
+        a = float(np.mean([function(held, run[take]) for run in runs_a]))
+        b = float(np.mean([function(held, run[take]) for run in runs_b]))
+        differences.append(a - b)
+
+    # A single-class split yields no draws at all, and there is then no observed
+    # difference either -- the metric it would be a difference of is undefined on
+    # those rows. That is a different answer from draws that all came back
+    # non-finite, so it is returned before `observed` is computed rather than
+    # folded into the branch below.
+    if not differences:
+        # Through `jsonable` like every other number that leaves this module.
+        # `json.dump` writes a bare NaN as the bare word `NaN`, which RFC 8259
+        # has no production for, and readers then disagree about the published
+        # file rather than agreeing to reject it: JavaScript's `JSON.parse`
+        # raises, jq 1.6 silently rewrites it to `null`, and Python reads it
+        # back as a float NaN. Checked, all three.
         return {
-            "difference": NAN,
-            "low": NAN,
-            "high": NAN,
+            "difference": jsonable(NAN),
+            "low": jsonable(NAN),
+            "high": jsonable(NAN),
             "label": CI_LABEL,
             "draws": draws,
             "seed": seed,
             "kind": f"paired, {_kind(task)}",
             "crosses_zero": None,
-            "p_two_sided": NAN,
+            "p_two_sided": jsonable(NAN),
         }
 
-    differences = np.empty(len(indices))
-    for draw, take in enumerate(indices):
-        held = truth[take]
-        a = float(np.mean([function(held, run[take]) for run in runs_a]))
-        b = float(np.mean([function(held, run[take]) for run in runs_b]))
-        differences[draw] = a - b
+    differences = np.asarray(differences, dtype=float)
     usable = differences[np.isfinite(differences)]
 
     observed = float(
