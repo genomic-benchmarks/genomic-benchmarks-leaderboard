@@ -90,6 +90,12 @@ def test_every_frozen_split_regenerates_its_pinned_digest():
     234 splits, 6,673,838 IDs, one digest each. If this passes, then `n_rows` plus
     `id_prefix` is enough to reconstruct any split's exact ID set without the
     corpus — which is what makes the 2.4 validator runnable in CI.
+
+    It also subsumes the `id_prefix`-agrees-with-composition check that used to sit
+    below it: `verify_ids()` recomposes from the pinned prefix and compares against a
+    digest the freeze computed from its own, so a wrong collection, dataset, version
+    or row count in that column moves the hash. Measured, not assumed — corrupting
+    the version, the dataset name or `n_rows` each turns this False.
     """
     checked = 0
     for benchmark in benchmarks.registry().values():
@@ -101,10 +107,3 @@ def test_every_frozen_split_regenerates_its_pinned_digest():
             checked += 1
     assert checked == 234
 
-
-def test_id_prefix_column_agrees_with_composition():
-    for benchmark in benchmarks.registry().values():
-        for name, split in benchmark.splits.items():
-            assert split.id_prefix == ids.prefix(
-                benchmark.collection, benchmark.dataset_name, name, split.major_version
-            )
