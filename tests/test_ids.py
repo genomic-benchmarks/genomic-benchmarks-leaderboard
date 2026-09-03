@@ -3,6 +3,13 @@
 `CONTRACT.md` section 3 is the clause the most existing code depends on, so these
 tests assert against the 234 recorded digests rather than against examples: if
 this module composed IDs any differently from the freeze, 234 hashes would move.
+
+Most of this file goes away with `gb_leaderboard.ids` itself -- see that module's
+docstring for why it exists and what deletes it. The one test that survives the move
+is `test_every_frozen_split_regenerates_its_pinned_digest`: it is the only assertion
+under the claim that the offline ID check is correct, and once the data package
+exports `sequence_ids()` publicly it becomes a package-against-pin conformance check
+rather than a check of this module against itself.
 """
 
 from __future__ import annotations

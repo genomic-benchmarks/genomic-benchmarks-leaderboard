@@ -18,11 +18,52 @@ Nothing here reads a dataset. The two checks a validator needs most — this fil
 submitted against the wrong benchmark, this file is stale against a new major
 version — are prefix comparisons, so they run before a single row is downloaded.
 
-The constants are the same ones `curation/utils.py` freezes the corpus with. They
-are duplicated rather than imported because that module lives in a private curation
-repository this package must not depend on, and the values are part of the contract:
-a change to either is a change to `CONTRACT.md` section 3, not an implementation
-detail. `tests/test_ids.py` asserts they still agree with the pinned corpus.
+This module is scheduled for deletion, and the plan is worth writing down
+--------------------------------------------------------------------------
+
+There are three implementations of this scheme. `curation/utils.py` in
+`GenBench2_paper` computed every `id` and `split_hash` in the corpus;
+`shared/core/identity.py` in `genomic-benchmarks-data` reimplements it for the
+download path; this is the third. That is two copies too many, and the data
+package's own docstring names the risk: they "have to agree byte for byte or every
+check here fails, and nothing in either repository enforces that."
+
+**Delete this module once `genomic-benchmarks-data` exports its identity surface
+publicly.** That is item 2.14 in the data package plan — a re-export of
+`ID_INDEX_WIDTH`, `ID_SEPARATOR`, `id_prefix`, `sequence_ids` and
+`parse_sequence_id` from `__init__.py`, five lines, and the code already ships in
+the wheel. Until then `__all__` exports 19 names and none of them come from
+`_core.identity`.
+
+Do **not** short-circuit that by importing from `_core` directly. It is private by
+name, so it can be restructured without a version bump, and a private-path import
+fails at import time on someone else's refactor. A duplicate guarded by 234 pinned
+digests fails loudly in a test that names the disagreement, which is the better of
+two bad options — so the duplication is deliberate, and temporary.
+
+When the names are public, the deletion is mechanical:
+
+- `SEPARATOR`, `INDEX_WIDTH` -> `ID_SEPARATOR`, `ID_INDEX_WIDTH`.
+- `parse()` -> `parse_sequence_id()`. Its only caller in this package is
+  `benchmarks.Split.verify_ids()`, which is itself only called from a test.
+- `prefix()`, `compose()`, `id_range()`, `assert_id_safe()` have no caller. Names
+  are minted by the freeze, which does its own colon assertion.
+- `ids_sha256()` and `_DIGEST_ROW_SEPARATOR` move into the one test that uses them.
+  Computed there over the package's `sequence_ids()`, the check stops being a
+  self-check and becomes a package-against-pin conformance check, which is what it
+  was always standing in for.
+- `SequenceId` and `from_qc_query_name()` have no caller yet. They come back with
+  step 4.3 if the QC panel needs the `seq_<index>_<split>` join -- and they come
+  back *here* rather than being asked for, because the package has no QC-query form
+  and that join is the leaderboard's concern, not a fact about the data.
+
+What does not move is the reason any of this can run offline: `id_prefix`, `n_rows`
+and `ids_sha256` come from `data/frozen_splits.csv`, so ID checking needs the
+package *installed*, never the corpus *downloaded*.
+
+The values themselves are part of the contract either way: a change to any of them
+is a change to `CONTRACT.md` section 3, not an implementation detail.
+`tests/test_ids.py` asserts they still agree with the pinned corpus.
 """
 
 from __future__ import annotations
