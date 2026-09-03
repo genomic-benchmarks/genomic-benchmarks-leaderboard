@@ -1,27 +1,32 @@
 """The audit's answer about each dataset: ten checks, ninety-three times.
 
-Step 4.3. This module reads one file — `qc/dataset_level_summary.csv` — and turns
-it into the panel the site renders above a leaderboard table, and on the 83
-catalogue entries that have no table (4.6). Most of what the audit found is on
-those 83, because the Core Set is defined as the datasets nothing was flagged
-`Fail` on: a site showing only the scored ten would publish the ten panels with
-nothing flagged on them, which is the least informative slice of the audit.
+This module reads one file — `qc/dataset_level_summary.csv` — and turns it into
+what `gb-leaderboard render` prints above a benchmark's table: the worst flag over
+the checks that scored, the strongest single probe and the AUROC it reaches on its
+own, and how much of the scoring split is also in train.
+
+**Ninety-three rows for ten tables, deliberately.** The Core Set is defined as the
+datasets nothing was flagged `Fail` on, so almost everything the audit found sits
+outside the scored ten and none of it renders here. The other 83 rows are read by
+`genomic-benchmarks-audit`, which is where the catalogue and the browsable reports
+live; the snapshot is kept whole rather than filtered to ten so that widening the
+scored set is a change to `core_set.csv` and nothing else.
 
 **A snapshot, and rendered from the snapshot.** The audit runs in
 `GenBench2_paper`, writes into a `runs/` tree that is gitignored there, and
 publishes its summary tables to Zenodo. Calling out at render time would make
-every site build depend on a network fetch; reading the upstream `runs/` tree
-would make it depend on a checkout no runner has. So the rollup is copied here,
-with its provenance recorded beside it, and the build is offline and
-byte-reproducible. `qc/README.md` says what refreshes it.
+every render depend on a network fetch; reading the upstream `runs/` tree would
+make it depend on a checkout no runner has. So the rollup is copied here, with its
+provenance recorded beside it, and the render is offline and byte-reproducible.
+`qc/README.md` says what refreshes it.
 
 **Not in `scorer/gb_leaderboard/data/`, deliberately.** The three files there are
 pins of what `genomic-benchmarks-data` states, and the `contract` job checks every
 one of them against the package. This one has no such check available: the audit
 output is not in the package, and its source is a private repository CI cannot
 reach. Filing it beside them would make that directory mean two things and would
-ship, inside the wheel, a table the scorer never reads. It is a site build input,
-so it sits at the top level and this module takes a path.
+ship, inside the wheel, a table the scorer never reads. It is a render input, so
+it sits at the top level and this module takes a path.
 
 Two distinctions the reader has to keep, because collapsing either one would
 misreport what was measured:
@@ -158,14 +163,18 @@ class Check:
 
 @dataclass(frozen=True)
 class Panel:
-    """What the site renders above a table, or on a catalogue entry with none.
+    """One dataset's row of the rollup, as the renderer reads it.
 
-    Every field is a column of the rollup; none is computed here. The panel shows
-    quantities rather than a single chip because a chip would not carry
-    information: the worst flag over the ten checks is `Warning` or `Fail` on 88
-    of the 93 included datasets, and a badge reading `Fail` above nearly every
-    entry is one a reader learns to skip. "GC content alone reaches AUROC 0.909
-    here" is a sentence a reader can act on.
+    Every field is a column of the rollup; none is computed here. More fields than
+    the QC line prints, because the snapshot is read whole and validated whole —
+    `read()` recomputes the two summary columns against the ten flags beside them,
+    and it can only do that with all of them.
+
+    What reaches a reader is quantities rather than a single chip, because a chip
+    would not carry information: the worst flag over the ten checks is `Warning` or
+    `Fail` on 88 of the 93 included datasets, and a badge reading `Fail` above
+    nearly every table is one a reader learns to skip. "GC content alone reaches
+    AUROC 0.909 here" is a sentence a reader can act on.
     """
 
     collection: str
@@ -389,7 +398,7 @@ def panels() -> dict[str, Panel]:
 def provenance() -> dict:
     """Where the snapshot came from: run label, source, date, digest.
 
-    A published panel that cannot say which audit run produced it is not
+    A published QC line that cannot say which audit run produced it is not
     reproducible, which is the same rule `results/README.md` states for a scored
     row. The digest is of the upstream rollup, so a refresh that changes nothing
     is visible as a refresh that changes nothing.

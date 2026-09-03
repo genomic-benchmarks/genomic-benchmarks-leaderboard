@@ -4,11 +4,17 @@ One table, copied in: `dataset_level_summary.csv`, 93 datasets by 30 columns, th
 rollup of a published `dataset_audit` run. `provenance.json` records which run,
 when it was copied, and the SHA-256 of the file it was copied from.
 
-It is what step 4.3 renders — the panel above every leaderboard table, and on the
-83 catalogue entries that have no table (4.6). That second audience is the reason
-the panel exists at all: the Core Set is defined as the datasets nothing was
-flagged `Fail` on, so a site showing only the scored ten would publish ten panels
-with nothing flagged on them, which is the least informative slice of the audit.
+It is what `gb-leaderboard render` reads for the QC line above every table in
+`RESULTS.md`: the worst flag over the checks that scored, the strongest single
+probe and the AUROC it reaches alone, and how much of the scoring split is also in
+train.
+
+Ninety-three rows for ten tables. The Core Set is defined as the datasets nothing
+was flagged `Fail` on, so almost everything the audit found is on the 83 that no
+table renders — those are `genomic-benchmarks-audit`'s to publish. The snapshot is
+kept whole rather than filtered to ten so that widening the scored set is a change
+to `core_set.csv` and nothing else, and so `tests/test_qc.py` can assert the
+snapshot and the registry cover the same benchmarks.
 
 ## Why a copy
 
@@ -59,7 +65,7 @@ that can disagree.
 | Dropped | Where it lives instead |
 |---|---|
 | `task_category`, `molecular_level`, `task_type`, `species`, `n_species` | `data/dataset_info_snapshot.csv`, and the contract test compares it against `gbd.get_dataset_info()` field by field |
-| `train_size`, `total_size` | `data/frozen_splits.csv`, per split rather than per dataset, which is what the catalogue shows |
+| `train_size`, `total_size` | `data/frozen_splits.csv`, per split rather than per dataset, which is what a table's header line states |
 | `min_seq_length`, `max_seq_length` | not rendered |
 | `task_category_grouped`, `reference_split`, `has_reference_split` | the audit's own working columns |
 

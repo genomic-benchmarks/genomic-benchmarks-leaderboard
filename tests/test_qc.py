@@ -3,11 +3,11 @@
 Same rule as `test_benchmarks.py` -- no number the audit decides is asserted here.
 57 datasets flagged `Fail` on something and 36 on nothing are facts about the
 corpus, and restating them in a test would mean re-running the audit failed the
-suite rather than changed the site. What is asserted is that the reader stops on a
-file that cannot be a rollup of this shape, that `Unknown` and a blank stay
-distinct all the way to the panel, and that the snapshot and the registry cover
-the same benchmarks -- which is the join the catalogue is built on, and the one
-thing here that is about this repository rather than about the audit.
+suite rather than changed a published table. What is asserted is that the reader
+stops on a file that cannot be a rollup of this shape, that `Unknown` and a blank
+stay distinct all the way to the panel, and that the snapshot and the registry
+cover the same benchmarks -- which is the join the QC line is rendered from, and
+the one thing here that is about this repository rather than about the audit.
 """
 
 from __future__ import annotations
@@ -65,12 +65,14 @@ def write_snapshot(directory: Path, *rows: dict[str, str]) -> Path:
 
 
 def test_the_snapshot_covers_exactly_the_registry():
-    """The join 4.6 renders on, asserted as a set rather than as a count.
+    """The join the renderer makes, asserted as a set rather than as a count.
 
-    The catalogue is one row per included dataset, and every row carries a panel.
-    A benchmark the registry has and the snapshot does not is an entry rendered
-    with an empty panel; a panel with no benchmark is a row the page never shows
-    and nobody notices is stale. Both are silent, so this is where they are loud.
+    A benchmark the registry has and the snapshot does not is a table published
+    with no QC line above it; a panel with no benchmark is a row nothing reads and
+    nobody notices is stale. Both are silent, so this is where they are loud.
+
+    Asserted over all 93 rather than over the scored ten, because widening the
+    scored set should not be the thing that discovers the snapshot is short.
     """
     panels = set(qc.panels())
     registry = set(benchmarks.registry())
