@@ -137,3 +137,27 @@ def test_dataset_version_is_a_v_number(validator):
 def test_authors_must_not_be_an_empty_list(validator):
     assert errors(validator, a_submission(authors=[]))
     assert errors(validator, a_submission(authors="A Contributor"))
+
+
+def test_the_worked_example_is_valid(validator):
+    """`schemas/example-submission.yaml` is what CONTRIBUTING.md sends people to.
+
+    A worked example is only worth having if it is a real file that something
+    checks. Written out in prose it would go stale the first time a field moved,
+    and the contributor who copied it would find out from the validator.
+
+    It exercises the optional fields too -- `scoring_split`, `paper_url`, `seeds`
+    and `notes` -- so an example that shows every field is also an example that
+    proves every field is accepted together.
+    """
+    import yaml
+
+    path = Path(__file__).resolve().parents[1] / "schemas" / "example-submission.yaml"
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert errors(validator, document) == []
+
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    required = set(schema["required"])
+    optional = set(schema["properties"]) - required
+    assert required <= set(document)
+    assert optional <= set(document), sorted(optional - set(document))

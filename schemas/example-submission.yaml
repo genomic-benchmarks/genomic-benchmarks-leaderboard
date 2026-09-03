@@ -1,0 +1,64 @@
+# A complete, valid `submission.yaml`. This is a real file rather than a snippet
+# in prose: `tests/test_schema.py` validates it against `submission.schema.json`
+# on every run, so an example that stopped being valid would fail the suite
+# instead of misleading a contributor.
+#
+# Copy it, change every value, and put it in
+# `submissions/<YYYY-MM-DD>-<method-slug>/submission.yaml`. Every field is
+# described in `submission.schema.json`; what follows is one filled-in answer for
+# each, not a second description of it.
+#
+# It is not itself a submission -- it lives here, beside the schema it satisfies,
+# and `submissions/` holds nothing but real entries.
+
+# --- what you are submitting to -------------------------------------------
+benchmark_id: GUE_v2:transcription_factor_prediction_mouse_2
+# Required only where the benchmark has more than one scoring split. The one
+# benchmark that does is miRBench:AGO2_eCLIP_Manakov2022; leave it out otherwise
+# and the single scoring split is used.
+scoring_split: test
+dataset_version: v1
+data_package_version: 0.0.1
+
+# --- who to credit and who to ask -----------------------------------------
+method_name: 3-mer logistic regression
+authors:
+  - A Contributor
+  - Another Contributor
+contact: contributor@example.org
+code_url: https://github.com/example/kmer-baseline
+# Optional. Leave it out rather than writing "none" -- a method may be submitted
+# before it is written up.
+paper_url: https://arxiv.org/abs/0000.00000
+
+# --- what the model is and what it saw ------------------------------------
+submission_type: community
+param_count: 65
+training_data: the benchmark's own train split, unmodified
+# Read CONTRIBUTING.md before answering this one. A model pretrained on the whole
+# human genome has, in a meaningful sense, already seen the test set, and this
+# field is where that becomes visible. `none` is a real answer for a model fitted
+# only on the train split.
+pretraining_corpus: none
+
+# --- how to read the prediction column ------------------------------------
+# `probability` for a calibrated score in [0, 1], `unbounded` for a logit or a
+# regression output. It decides which secondary metrics are computed: Brier,
+# accuracy, F1 and MCC are meaningless on a logit and are declined rather than
+# computed, with the reason recorded on the published row.
+score_scale: probability
+
+# --- how many prediction files ---------------------------------------------
+# Must equal the number of `predictions/run_<n>.csv.gz` files. One run is a
+# complete submission; several are averaged and get a seed standard deviation
+# reported beside the figure.
+runs: 2
+# Optional, and in the sorted order of the run files.
+seeds:
+  - 0
+  - 1
+
+# Optional. Published on the row, so anything a reader of your number should know.
+notes: >-
+  Character 3-mer counts, L2-penalised logistic regression, CPU only. Fitted on
+  the train split with no hyperparameter search against test.

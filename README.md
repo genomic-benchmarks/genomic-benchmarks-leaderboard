@@ -31,6 +31,9 @@ recover.
 
 ## How it works
 
+[CONTRIBUTING.md](CONTRIBUTING.md) is the full route, including what a submission has
+to disclose and what the line above each table does and does not claim.
+
 1. You open a pull request adding one directory under `submissions/` — a
    `submission.yaml` describing your method, and one gzipped `id,prediction` CSV per run.
 2. CI validates it: your IDs must match the scoring split's ID set exactly, and every
@@ -76,9 +79,10 @@ model with one run is not worse than a stochastic one with three.
 
 **Test labels are public.** Contributors need them to know what they are predicting,
 and for 85 of the corpus's 234 split files the labels are published upstream anyway.
-There is no withheld-label path, so this leaderboard runs on trust plus disclosure:
-every submission declares its training data and its pretraining corpus, and those
-declarations are published with the score.
+There is no withheld-label path, so a submitter can tune against the test split and we
+cannot detect it. What stands in for detection is disclosure: every submission declares
+its training data and its pretraining corpus, and those declarations are published with
+the score.
 
 **Declare your pretraining corpus honestly.** A DNA foundation model pretrained on the
 whole human genome has, in a meaningful sense, already seen the test set. That cannot be
