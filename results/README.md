@@ -30,6 +30,9 @@ Two fields are there to stop a number being read as more than it is:
   published `results.json`**: nobody else can fetch what it was scored against. It is
   what lets the scoring code be finished and checked before the corpus is uploaded,
   which is the order the plan asks for.
-- **`redistribution`** is `permitted`, `denied` or `unknown`. On two of the ten launch
-  benchmarks it is not `permitted`, so the site has to tell a reader where to get the
-  split rather than linking ours. That is step 2.9.
+- **`redistribution`** is `permitted`, `denied` or `unknown`. On one of the ten launch
+  benchmarks — `nucleotide_benchmarks:splice_sites_donors` — it is not `permitted`, so
+  the site has to tell a reader where to get the split rather than linking ours. That
+  is step 2.9. It was two until 2026-09-03, when the licence behind
+  `mRNABench:translation-efficiency-mouse` was looked up and found to permit
+  redistribution.

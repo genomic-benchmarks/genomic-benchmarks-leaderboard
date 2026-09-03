@@ -6,13 +6,25 @@ This module is the whole of that dependency. Nothing else in this package import
 `genomic_benchmarks_data`, so the surface the two repositories have to agree on is
 one file long.
 
-The four calls it uses, and they are the real names rather than the ones
+The calls it uses, and they are the real names rather than the ones
 `CONTRACT.md` section 6 still lists:
 
     gbd.get_dataset_info(collection, dataset_name)
     gbd.load_dataset(collection, dataset_name, split)
     gbd.schema_version()
     gbd.list_core_set()
+    gbd.list_collections()
+    gbd.list_datasets(collection)
+    gbd.get_split_info(collection, dataset_name, split)
+    gbd.id_prefix(collection, dataset_name, split, major_version)
+    gbd.sequence_ids(collection, dataset_name, split, n_rows, major_version)
+    gbd.ids_digest(identifiers)
+
+The last six arrived with `frozen_splits()` below, which is what lets
+`data/frozen_splits.csv` be regenerated from the package rather than from a
+checkout of `GenBench2_paper` that CI cannot reach. They are all already public
+names in the package, but they do widen the surface the two repositories have to
+agree on, and `CONTRACT.md` section 6 has not been amended to list them.
 
 `list_core_set()` is here rather than in `benchmarks` for the reason this module
 exists: it is the fourth call, not a fourth importer. What reads it is the
@@ -70,11 +82,12 @@ nothing
     it. Never `SubmissionInvalid`: it is not the submitter's fault.
 
 What is *not* here is step 2.9 — resolving a benchmark to a download route by its
-redistribution tier, and verifying `split_hash` after a third-party fetch. That is
-the largest leaderboard-side item left and it lands on two of the ten launch
-benchmarks. This module checks the ID set of whatever it loads, and refuses to
-score on a mismatch rather than warning, which is the same discipline at a
-narrower scope.
+redistribution tier, and verifying `split_hash` after a third-party fetch. It
+lands on one of the ten launch benchmarks, `nucleotide_benchmarks:splice_sites_donors`:
+the other non-`permitted` one was `mRNABench:translation-efficiency-mouse`, whose
+licence was looked up on 2026-09-03 and turned out to permit redistribution. This
+module checks the ID set of whatever it loads, and refuses to score on a mismatch
+rather than warning, which is the same discipline at a narrower scope.
 """
 
 from __future__ import annotations
@@ -194,6 +207,83 @@ def core_set() -> tuple[tuple[str, str], ...]:
             f"shared/core/core_set.py; upgrade to a build that carries it."
         )
     return tuple((collection, dataset) for collection, dataset in gbd.list_core_set())
+
+
+def frozen_splits() -> tuple[dict[str, str], ...]:
+    """Every split the package knows, in the columns `data/frozen_splits.csv` pins.
+
+    What `benchmarks.frozen_splits_drift()` compares the pin against and what
+    `scripts/regenerate_frozen_splits.py` writes. Sorted by collection, dataset
+    and split, which is the order the pin is already in, so a regeneration is a
+    diff of the values rather than a reshuffle.
+
+    **The digests come from the package, deliberately.** `ids_sha256` and
+    `id_prefix` could be computed here — `gb_leaderboard.ids` implements the same
+    positional scheme and is asserted byte-identical to the freeze's. Computing
+    them locally would make `Split.verify_ids()` check the pin against the
+    function that wrote it, which is a tautology wearing a test's clothes. Taken
+    from `gbd.sequence_ids()` and `gbd.ids_digest()` instead, the pin is the
+    package's answer and `verify_ids()` stays what it is for: two independent
+    implementations of `CONTRACT.md` section 3 agreeing on 234 digests.
+
+    `redistribution` is per split here because that is how the pin records it,
+    even though the package resolves it from the dataset's licence — the tier
+    decides how a consumer gets a split's bytes, and the split is what gets
+    fetched. `gbd.get_split_info()` does that derivation, so the leaderboard does
+    not hold a second copy of the licence tiers that could disagree with it.
+    """
+    if not package_available():
+        raise NotAvailableYet(
+            "the frozen splits cannot be read: genomic-benchmarks-data is not "
+            "installed, or is installed and cannot answer. Install it from a "
+            "checkout of genomic-benchmarks-data/genomic-benchmarks-data/."
+        )
+    import genomic_benchmarks_data as gbd
+
+    missing = [
+        name
+        for name in ("get_split_info", "id_prefix", "sequence_ids", "ids_digest")
+        if not hasattr(gbd, name)
+    ]
+    if missing:
+        raise NotAvailableYet(
+            f"genomic-benchmarks-data {package_version()} is installed and has no "
+            f"{', '.join(missing)}, so data/frozen_splits.csv cannot be checked "
+            f"against anything. The pin's identity columns come from those calls; "
+            f"upgrade to a build that carries them."
+        )
+
+    rows = []
+    for collection in sorted(gbd.list_collections()):
+        datasets = gbd.list_datasets(collection).get(collection, {})
+        for dataset_name in sorted(datasets):
+            info = gbd.get_dataset_info(collection, dataset_name)
+            major_version = info["major_version"]
+            for split in sorted(info["splits"]):
+                split_info = gbd.get_split_info(collection, dataset_name, split)
+                n_rows = int(split_info["dataset_size"])
+                identifiers = gbd.sequence_ids(
+                    collection, dataset_name, split, n_rows, major_version
+                )
+                rows.append(
+                    {
+                        "collection": collection,
+                        "dataset_name": dataset_name,
+                        "split": split,
+                        "major_version": major_version,
+                        "n_rows": str(n_rows),
+                        "id_prefix": gbd.id_prefix(
+                            collection, dataset_name, split, major_version
+                        ),
+                        "ids_sha256": gbd.ids_digest(identifiers),
+                        "split_hash": split_info["split_hash"],
+                        "redistribution": split_info["redistribution"],
+                        "id_in_file": str(
+                            ID_COLUMN in split_info["all_columns"]
+                        ).lower(),
+                    }
+                )
+    return tuple(rows)
 
 
 def metadata_schema_version() -> str:

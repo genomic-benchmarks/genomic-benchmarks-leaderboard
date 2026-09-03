@@ -103,7 +103,8 @@ jobs:
             # here so the sentence stays readable in the file.
             why="genomic-benchmarks-data is private and no DATA_REPO_TOKEN secret"
             why="$why is set, so the contract job was skipped. While it stays"
-            why="$why skipped, data/core_set.csv, data/dataset_info_snapshot.csv and"
+            why="$why skipped, data/core_set.csv, data/frozen_splits.csv,"
+            why="$why data/dataset_info_snapshot.csv and"
             why="$why schemas/spec_schema_version.json are copies that nothing"
             why="$why compares against the package. See .github/workflows/ci.yml."
             echo "::warning title=Nothing checked the pins against the data package::$why"
@@ -153,6 +154,13 @@ jobs:
       # a developer runs locally.
       - name: The Core Set pin, with an exit code
         run: python scripts/regenerate_core_set.py --check
+
+      # The same argument as above, for the larger pin: 234 splits by seven
+      # columns, and the one the validator's hardest check reads. It can be
+      # checked here rather than only by a maintainer because it regenerates from
+      # the package rather than from GenBench2_paper, which no runner can reach.
+      - name: The frozen splits pin, with an exit code
+        run: python scripts/regenerate_frozen_splits.py --check
 
       - name: The contract test
         run: python -m pytest tests/test_contract.py -r s

@@ -550,3 +550,115 @@ def redistribution_tier(benchmark_id: str, split: str | None = None) -> str:
         if tier in tiers:
             return tier
     raise ValueError(f"{benchmark_id}: no redistribution tier recorded")
+
+
+# The pin's columns, in file order. Named once because three things need the same
+# list: the drift comparison below, the regeneration script that writes the file,
+# and `_read_frozen_splits()` above, which is the reader they both have to keep
+# satisfied.
+FROZEN_SPLIT_COLUMNS = (
+    "collection",
+    "dataset_name",
+    "split",
+    "major_version",
+    "n_rows",
+    "id_prefix",
+    "ids_sha256",
+    "split_hash",
+    "redistribution",
+    "id_in_file",
+)
+
+# The three that say what a split *is*, as opposed to how it may be delivered.
+# Separated because the two kinds of drift are not the same event: a split_hash
+# that moved means the rows changed and every result computed against them is
+# stale, while a redistribution that moved means a licence was looked up and only
+# the delivery route changes. `frozen_splits_drift()` reports them apart so the
+# difference survives into the message a maintainer reads.
+_IDENTITY_COLUMNS = ("n_rows", "ids_sha256", "split_hash")
+
+
+def frozen_splits_drift(stated: Sequence[dict[str, str]]) -> str | None:
+    """How the pin differs from what the package now states, or `None`.
+
+    Takes the package's answer rather than fetching it, for the reason
+    `core_set_drift()` does: this module stays offline and `gb_leaderboard.truth`
+    stays the only importer of `genomic_benchmarks_data`. `tests/test_contract.py`
+    and `scripts/regenerate_frozen_splits.py` both report through here.
+
+    Three kinds of difference, reported separately because they are three
+    different events (`data/README.md`):
+
+    a split gained or lost
+        The corpus grew or dropped one. Regenerating is right; a lost split wants
+        the same thought a lost benchmark does (`CONTRACT.md` section 8), because
+        results computed against it stay up.
+
+    an identity column moved
+        `n_rows`, `ids_sha256` or `split_hash`. The rows themselves changed, so
+        every published result on that split was computed against different data.
+        This is the one that is not a regeneration — it is a version bump
+        (`CONTRACT.md` section 4), and regenerating the pin without one silently
+        repoints old results at new rows.
+
+    a delivery column moved
+        `redistribution`, `id_in_file`, `major_version`, `id_prefix`. A licence
+        was looked up or a file gained a column. Regenerate.
+    """
+    pinned = {
+        (row["collection"], row["dataset_name"], row["split"]): row
+        for row in csv.DictReader(_data_file("frozen_splits.csv").splitlines())
+    }
+    now = {
+        (row["collection"], row["dataset_name"], row["split"]): row for row in stated
+    }
+
+    gained = sorted(key for key in now if key not in pinned)
+    lost = sorted(key for key in pinned if key not in now)
+
+    identity: list[str] = []
+    delivery: list[str] = []
+    for key in sorted(set(pinned) & set(now)):
+        for column in FROZEN_SPLIT_COLUMNS[3:]:
+            was, is_now = pinned[key][column], str(now[key][column])
+            if was != is_now:
+                where = "/".join(key[:2]) + f" [{key[2]}]"
+                sentence = f"{where} {column} {was!r} -> {is_now!r}"
+                if column in _IDENTITY_COLUMNS:
+                    identity.append(sentence)
+                else:
+                    delivery.append(sentence)
+
+    if not (gained or lost or identity or delivery):
+        return None
+
+    parts = []
+    if gained:
+        parts.append(
+            f"the package states {len(gained)} split(s) the pin does not have "
+            f"({', '.join('/'.join(key) for key in gained[:5])}"
+            f"{', ...' if len(gained) > 5 else ''})"
+        )
+    if lost:
+        parts.append(
+            f"the pin holds {len(lost)} split(s) the package no longer states "
+            f"({', '.join('/'.join(key) for key in lost[:5])}"
+            f"{', ...' if len(lost) > 5 else ''}) — results computed against a "
+            f"split that has gone stay up under the version they were computed "
+            f"on (CONTRACT.md 8), so decide what the site does with them first"
+        )
+    if identity:
+        parts.append(
+            f"{len(identity)} split(s) changed identity, which means the rows "
+            f"changed and every result computed against them was computed "
+            f"against different data — this is a version bump (CONTRACT.md 4) "
+            f"and not a regeneration: {'; '.join(identity[:5])}"
+            f"{'; ...' if len(identity) > 5 else ''}"
+        )
+    if delivery:
+        parts.append(
+            f"{len(delivery)} split(s) changed how they are delivered, which "
+            f"moves no number: {'; '.join(delivery[:5])}"
+            f"{'; ...' if len(delivery) > 5 else ''}"
+        )
+    return "; ".join(parts) + "."

@@ -88,8 +88,12 @@ def test_only_permitted_is_redistributable():
 
     Constructed rather than read from the pin, because the tier of any particular
     split is the licence audit's answer and it changes: the `unknown` tier held 24
-    splits when this was written and is on its way to zero. What must not change is
-    that anything other than `permitted` stays unpublishable.
+    splits when this was written and reached zero on 2026-09-03, when those 24
+    mRNABench splits were found to be `permitted`. It stays a tier the code
+    handles, because a tier with no members is not a tier that cannot return --
+    the next collection ingested has an unanswered licence until someone answers
+    it. What must not change is that anything other than `permitted` stays
+    unpublishable.
     """
     assert _split("permitted").redistributable
     assert not _split("denied").redistributable

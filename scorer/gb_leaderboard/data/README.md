@@ -26,6 +26,26 @@ repository states what it was built against, and the contract test (step 2.6) is
 what fails when the corpus moves. Regenerate it rather than editing it — a hand
 edit that makes a test pass has hidden exactly the drift the file exists to catch.
 
+    scripts/regenerate_frozen_splits.py            # rewrite it
+    scripts/regenerate_frozen_splits.py --check    # exit 1 if it has drifted
+
+It reads `genomic-benchmarks-data` rather than `datasets/frozen_ids.csv`, even
+though the freeze is where these facts originate. The freeze lives in a private
+repository no CI runner can reach, so a regenerator reading it would leave
+`--check` un-runnable in the `contract` job and this file checked by nothing. The
+package answers for all ten columns and was verified against the freeze on
+2026-09-03 to reproduce every one of them across all 234 splits. It is also the
+comparison that matters: the pin's job is to agree with the package the scorer
+loads through.
+
+Not every drift is a regeneration, which is why `--check` reports two kinds
+apart. `n_rows`, `ids_sha256` or `split_hash` moving means the rows themselves
+changed, so every published number on that split was computed against different
+data — that is a version bump (`CONTRACT.md` section 4), and rewriting the pin
+would silently repoint old results at new rows. `redistribution`, `id_in_file`,
+`major_version` and `id_prefix` moving is a licence being looked up or a file
+gaining a column, and moves no number.
+
 What earns its keep is `n_rows`, `id_prefix` and `ids_sha256`. Because the ID
 scheme is positional (`CONTRACT.md` section 3), those three regenerate a split's
 entire ID set, and `ids_sha256` proves the regeneration was right. So the
@@ -33,9 +53,16 @@ validator's hardest check — the submitted IDs are exactly the scoring split's 
 set, no extras and nothing missing — is a set comparison against 234 rows of CSV
 rather than a download of 324,171.
 
-`redistribution` is the other load-bearing column: `permitted` for 178 splits,
-`denied` for 32 and `unknown` for 24. It decides how a consumer gets the bytes, and
-step 2.9 is where the scorer learns to route on it.
+`redistribution` is the other load-bearing column: `permitted` for 202 splits and
+`denied` for 32, all of the latter `nucleotide_benchmarks`. It decides how a
+consumer gets the bytes, and step 2.9 is where the scorer learns to route on it.
+
+`unknown` has no members as of 2026-09-03 — the 24 mRNABench splits that carried
+it had licences nobody had looked up, and looking them up made them `permitted`.
+It stays a tier the code accepts, because a tier with no members is not a tier
+that cannot return: the next collection ingested has an unanswered licence until
+someone answers it, and `Split.redistributable` reads an unanswered question as
+restrictive.
 
 ## `core_set.csv` — the second pin, and the only one with a live counterpart
 
