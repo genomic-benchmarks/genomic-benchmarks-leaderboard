@@ -66,6 +66,13 @@ jobs:
       - name: results.json is what submissions/ builds
         run: python -m gb_leaderboard.cli build --check
 
+      # The published tables. RESULTS.md and the marked region of README.md are
+      # both generated and both committed, so both can be edited by hand or left
+      # behind by a merge. This renders from the committed results.json -- no
+      # corpus, no package -- and exits 4 naming the file that is behind.
+      - name: RESULTS.md and the README table are what results.json renders
+        run: python -m gb_leaderboard.cli render --check
+
   wheel:
     name: The pins arrive in the wheel
     runs-on: ubuntu-latest

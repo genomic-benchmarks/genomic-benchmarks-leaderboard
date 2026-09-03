@@ -85,7 +85,7 @@ class Stale(Exception):
     """
 
 
-def submission_dirs(root: Path | str = SUBMISSIONS) -> list[Path]:
+def submission_dirs(root: Path | str | None = None) -> list[Path]:
     """Every submission directory under `root`, in directory-name order.
 
     Files are skipped, which is how `submissions/README.md` stays where it is. A
@@ -94,7 +94,7 @@ def submission_dirs(root: Path | str = SUBMISSIONS) -> list[Path]:
     submission and is validated rather than ignored, because a directory silently
     passed over is a submission that never appears and nobody is told why.
     """
-    root = Path(root)
+    root = SUBMISSIONS if root is None else Path(root)
     if not root.is_dir():
         raise FileNotFoundError(f"{root} is not a directory")
     return sorted(
@@ -120,7 +120,7 @@ def row(validated: validate.ValidatedSubmission, *, draws: int | None = None) ->
     return published
 
 
-def build(root: Path | str = SUBMISSIONS, *, draws: int | None = None) -> dict:
+def build(root: Path | str | None = None, *, draws: int | None = None) -> dict:
     """Score every submission under `root` and return the document.
 
     Raises `SubmissionInvalid` naming every problem in every bad submission, so a
@@ -132,6 +132,7 @@ def build(root: Path | str = SUBMISSIONS, *, draws: int | None = None) -> dict:
     which is what lets the tables be published empty -- every one of them still
     carries the QC line, and that is a measured floor a submission has to beat.
     """
+    root = SUBMISSIONS if root is None else root
     problems: list[Problem] = []
     rows = []
     for directory in submission_dirs(root):
@@ -171,7 +172,9 @@ def render(document: dict) -> str:
     return json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
-def write(document: dict, path: Path | str = RESULTS, *, allow_local: bool = False) -> Path:
+def write(
+    document: dict, path: Path | str | None = None, *, allow_local: bool = False
+) -> Path:
     """Write the document, or refuse to.
 
     Two refusals, and the second one is the point. Without `allow_local` an
@@ -180,7 +183,9 @@ def write(document: dict, path: Path | str = RESULTS, *, allow_local: bool = Fal
     inspectable, never publishable, and a maintainer who passes both the flag and
     the published path has asked for something this function does not do.
     """
-    path = Path(path)
+    # Resolved here and not in the signature: a default captured at import time
+    # is a default nothing can point somewhere else, which the suite has to.
+    path = RESULTS if path is None else Path(path)
     offenders = unpublishable(document)
     if offenders:
         listed = ", ".join(f"{name} ({source})" for name, source in offenders)
@@ -205,7 +210,7 @@ def write(document: dict, path: Path | str = RESULTS, *, allow_local: bool = Fal
     return path
 
 
-def stale(document: dict, path: Path | str = RESULTS) -> str | None:
+def stale(document: dict, path: Path | str | None = None) -> str | None:
     """How the file on disk differs from what the submissions build, or `None`.
 
     Reports what moved rather than that something did. A count of rows gained and
@@ -213,7 +218,7 @@ def stale(document: dict, path: Path | str = RESULTS) -> str | None:
     there -- the first is a submission arriving, the second is the scorer or a pin
     having moved under a number that is already published.
     """
-    path = Path(path)
+    path = RESULTS if path is None else Path(path)
     if not path.is_file():
         return f"{path.name} does not exist"
 

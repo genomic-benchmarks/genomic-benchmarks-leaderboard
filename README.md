@@ -45,6 +45,26 @@ comparable: **AUROC** for binary classification, **Spearman ρ** for regression.
 Secondary metrics are computed and stored for every submission, whether or not the
 table renders them.
 
+## The tables
+
+<!-- results:begin -->
+| Benchmark | Task | Scored on | Entries | Best public metric |
+|---|---|---|---|---|
+| [GUE_v2:transcription_factor_prediction_mouse_2](RESULTS.md#gue_v2transcription_factor_prediction_mouse_2) | Binary classification | `test` | 0 | — |
+| [mRNABench:rnahl-human](RESULTS.md#mrnabenchrnahl-human) | Regression | `test` | 0 | — |
+| [GUE_v2:epigenetic_marks_prediction_H3K4me3](RESULTS.md#gue_v2epigenetic_marks_prediction_h3k4me3) | Binary classification | `test` | 0 | — |
+| [genomic-benchmarks:human_ocr_ensembl](RESULTS.md#genomic-benchmarkshuman_ocr_ensembl) | Binary classification | `test` | 0 | — |
+| [BEACON:MeanRibosomeLoading](RESULTS.md#beaconmeanribosomeloading) | Regression | `test` | 0 | — |
+| [nucleotide_benchmarks:splice_sites_donors](RESULTS.md#nucleotide_benchmarkssplice_sites_donors) | Binary classification | `test` | 0 | — |
+| [BEACON:CRISPROnTarget](RESULTS.md#beaconcrisprontarget) | Regression | `test` | 0 | — |
+| [OmniGenBench:pro_seq_m_esculenta](RESULTS.md#omnigenbenchpro_seq_m_esculenta) | Binary classification | `test` | 0 | — |
+| [miRBench:AGO2_eCLIP_Manakov2022](RESULTS.md#mirbenchago2_eclip_manakov2022--test) | Binary classification | `test` | 0 | — |
+| [miRBench:AGO2_eCLIP_Manakov2022](RESULTS.md#mirbenchago2_eclip_manakov2022--test_leftout) | Binary classification | `test_leftout` | 0 | — |
+| [mRNABench:translation-efficiency-mouse](RESULTS.md#mrnabenchtranslation-efficiency-mouse) | Regression | `test` | 0 | — |
+
+Generated from `results/results.json`; the full tables, each with the line the audit measured above it, are in [RESULTS.md](RESULTS.md).
+<!-- results:end -->
+
 Every entry carries a 95% confidence interval from resampling the test set, and a
 standard deviation across seeds when a submission supplies more than one run. Seeds are
 not required — requiring three would exclude exactly the expensive fine-tuned

@@ -1,10 +1,11 @@
 """The `gb-leaderboard` command line interface.
 
-Three subcommands, in the order a submission moves through them:
+Four subcommands, in the order a submission moves through them:
 
     gb-leaderboard validate   # schema, ID set, numeric predictions
     gb-leaderboard score      # public + secondary metrics, bootstrap CIs
     gb-leaderboard build      # walk submissions/, write results/results.json
+    gb-leaderboard render     # results.json -> RESULTS.md and the README table
 
 The exit codes carry a distinction the messages would otherwise have to make on
 their own: 1 means the submission is bad, 3 means this repository cannot do it yet
@@ -36,7 +37,9 @@ def build_parser() -> argparse.ArgumentParser:
         description="Validate, score and publish Genomic Benchmarks leaderboard submissions.",
     )
     parser.add_argument("--version", action="version", version=f"gb-leaderboard {__version__}")
-    sub = parser.add_subparsers(dest="command", metavar="{validate,score,build}")
+    sub = parser.add_subparsers(
+        dest="command", metavar="{validate,score,build,render}"
+    )
 
     p_validate = sub.add_parser(
         "validate",
@@ -95,6 +98,19 @@ def build_parser() -> argparse.ArgumentParser:
             "keep rows scored against a maintainer's checkout, and write them to "
             "results/results.local.json, which the renderer does not read. Never "
             "to the published file"
+        ),
+    )
+
+    p_render = sub.add_parser(
+        "render",
+        help="turn results/results.json into RESULTS.md and the README table",
+    )
+    p_render.add_argument(
+        "--check",
+        action="store_true",
+        help=(
+            "write nothing; exit 4 if either published file is not what "
+            "results.json renders"
         ),
     )
 
@@ -196,6 +212,29 @@ def _build(
     return EXIT_OK
 
 
+def _render(check: bool) -> int:
+    from . import render as render_module
+
+    document = render_module.read_results()
+
+    if check:
+        difference = render_module.stale(document)
+        if difference is None:
+            print("RESULTS.md and README.md: up to date")
+            return EXIT_OK
+        print(
+            f"the published tables are not what results.json renders: "
+            f"{difference}\n"
+            f"  run `gb-leaderboard render` and commit the result.",
+            file=sys.stderr,
+        )
+        return EXIT_STALE
+
+    for written in render_module.write(document):
+        print(written)
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -209,7 +248,9 @@ def main(argv: list[str] | None = None) -> int:
             return _validate(args.submission)
         if args.command == "score":
             return _score(args.submission, args.against, args.as_json)
-        return _build(args.submissions, args.out, args.check, args.allow_local)
+        if args.command == "build":
+            return _build(args.submissions, args.out, args.check, args.allow_local)
+        return _render(args.check)
     except NotAvailableYet as error:
         # Never the submitter's fault, so it must not read as a validation
         # failure. The two things that raise it are a corpus nobody can fetch and
