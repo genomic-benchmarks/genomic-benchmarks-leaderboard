@@ -24,12 +24,21 @@ to guess.
 
 Two fields are there to stop a number being read as more than it is:
 
-- **`truth_source`** is `package` or `local_corpus`. `local_corpus` means the row was
-  scored against a checkout on a maintainer's machine, because the data package cannot
-  serve a benchmark yet (`DATA_PACKAGE.md` §2.1). **No `local_corpus` row belongs in a
-  published `results.json`**: nobody else can fetch what it was scored against. It is
-  what lets the scoring code be finished and checked before the corpus is uploaded,
-  which is the order the plan asks for.
+- **`truth_source`** is `package`, `package+local_mirror` or `local_corpus`. Only
+  `package` is publishable. The other two mean the row was scored against a checkout on
+  a maintainer's machine — `local_corpus` because the data package was not installed,
+  `package+local_mirror` because it was, and was serving the frozen corpus from a
+  `GenBench2_paper` checkout through `GENOMIC_BENCHMARKS_LOCAL_MIRROR` rather than
+  downloading it. **Neither belongs in a published `results.json`**: nobody else can
+  fetch what either was scored against. They are what let the scoring code be finished
+  and checked before the corpus is uploaded, which is the order the plan asks for.
+
+  The two are not equally close to the real thing, which is why they are distinct
+  values rather than one. `package+local_mirror` is the production code path with the
+  production checks — `split_hash`, row count and the frozen IDs all verified by the
+  package exactly as they will be after the upload — and only the origin of the bytes
+  differs. `local_corpus` is this repository reading CSVs on its own. A run of the
+  first is evidence the scorer works; a run of the second is less.
 - **`redistribution`** is `permitted`, `denied` or `unknown`. On one of the ten launch
   benchmarks — `nucleotide_benchmarks:splice_sites_donors` — it is not `permitted`, so
   the site has to tell a reader where to get the split rather than linking ours. That

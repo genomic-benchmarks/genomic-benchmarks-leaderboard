@@ -47,34 +47,49 @@ colon and the freeze asserts it stays that way.
 now ships seven collection files inside the wheel, and `get_dataset_info()`,
 `schema_version()` and `list_core_set()` answer.
 
-`load_dataset()` does not, and the reason is the upload rather than the package:
-on 2026-09-03, every Core Set split checked served bytes whose SHA-256 is not the
-one the bundled metadata records, so `download_dataset()` deletes the file and
-raises `Checksum mismatch`. The rows are the right rows — `split_hash` matches
-exactly — but the published `.csv.gz` also carries no `id` column, where the
-metadata's `all_columns` says it does, and `_from_rows` below refuses a split it
-cannot join on ID. So the `local_corpus` route stays until the corpus is
-re-uploaded and the digests regenerated; `data/README.md` says what deletes each
-stand-in.
+`load_dataset()` answers too now, though not yet off the published corpus. Against
+Hugging Face the upload is still the blocker rather than the package: on
+2026-09-03 every Core Set split checked served bytes whose SHA-256 is not the one
+the bundled metadata records, so `download_dataset()` deletes the file and raises
+`Checksum mismatch`. The rows were the right rows — `split_hash` matched exactly —
+but the published `.csv.gz` also carried no `id` column where the metadata's
+`all_columns` says it does, and `_from_rows` below refuses a split it cannot join
+on ID.
 
-The package is still not on PyPI, which is why it is an optional dependency here
-rather than a required one, and why `package_available()` tests a call rather
-than an import.
+What changed is that the package now has a local-mirror mode of its own:
+`GENOMIC_BENCHMARKS_LOCAL_MIRROR`, pointed at a `GenBench2_paper` checkout, makes
+it resolve a fetch to the frozen file on disk instead of to the URL, with every
+check it would otherwise make still running. So the `package` route above works
+end to end today — all eleven Core Set scoring splits load through it — and it is
+the production code path, not a stand-in for it. Only the bytes' origin differs,
+which is what `_package_source()` records so the difference reaches the result
+row. `data/README.md` says what deletes each stand-in.
+
+That leaves `local_corpus` for the one case the mirror cannot cover: the package
+not being installed at all. It is still not on PyPI, which is why it is an
+optional dependency here rather than a required one, and why
+`package_available()` tests a call rather than an import.
 
 So there are three routes, tried in order, and every result row records which one
 it took:
 
 `package`
-    The real thing. Nothing else has to change when the metadata lands.
+    The real thing, and nothing has to change when the upload lands. Recorded as
+    `package+local_mirror` when the package was serving a checkout rather than
+    the published corpus — same code, same checks, same rows, and not
+    reproducible by anyone else, which is the part a published row has to say.
 
 `local_corpus`
     `GB_LEADERBOARD_LOCAL_CORPUS` pointing at a checkout of the frozen corpus —
     the `datasets/` tree in `GenBench2_paper`, whose layout is the `dataset_path`
-    column of the freeze fixture. **Maintainer-only.** It is what makes the scorer
-    checkable against `runs/qc_baseline/published/tables/baseline_results.csv`
-    before anything is published, which is the order the plan asks for: scoring
-    code first, published numbers after the upload. A row scored this way is
-    marked `truth_source: local_corpus` and must not be published as reproducible,
+    column of the freeze fixture. Note the difference from the package's mirror,
+    which wants the repository root rather than the `datasets/` tree, because it
+    also serves the QC results from `runs/`. **Maintainer-only.** It is what
+    makes the scorer checkable against
+    `runs/qc_baseline/published/tables/baseline_results.csv` before anything is
+    published, which is the order the plan asks for: scoring code first,
+    published numbers after the upload. A row scored this way is marked
+    `truth_source: local_corpus` and must not be published as reproducible,
     because nobody outside this machine can fetch what it was scored against.
 
 nothing
@@ -362,6 +377,32 @@ def load(benchmark: benchmarks.Benchmark, split: benchmarks.Split) -> Truth:
     )
 
 
+def _package_source() -> str:
+    """`package`, or `package+local_mirror` when the package is serving a checkout.
+
+    `genomic-benchmarks-data` grew a local-mirror mode for the same reason this
+    module has `local_corpus`: the corpus is frozen but not uploaded, so a fetch
+    can be pointed at a `GenBench2_paper` checkout instead of at Hugging Face.
+    Every check the package makes still runs — the split is verified against
+    `split_hash`, the row count and the frozen IDs exactly as a downloaded one
+    is — so this route is the real one and the rows are the right rows.
+
+    What it is not is reproducible off that machine, which is the only thing
+    `truth_source` is in the row to answer. A mirrored row is `package` for the
+    code path and `local_corpus` for the publishability, and recording it as
+    plain `package` would put it in `results.json` looking fetched. So it is
+    recorded as both, and `results/README.md` reads anything carrying
+    `local_mirror` the way it reads `local_corpus`.
+    """
+    import genomic_benchmarks_data as gbd
+
+    # Absent on a build older than the mirror; the package still answers, and a
+    # build with no mirror mode cannot be serving one.
+    root = getattr(gbd, "local_mirror_root", lambda: None)()
+
+    return "package" if root is None else "package+local_mirror"
+
+
 def _from_package(benchmark: benchmarks.Benchmark, split: benchmarks.Split) -> Truth:
     import genomic_benchmarks_data as gbd
 
@@ -378,7 +419,7 @@ def _from_package(benchmark: benchmarks.Benchmark, split: benchmarks.Split) -> T
         split,
         rows=frame.to_dict("records"),
         label_col=label_col,
-        source="package",
+        source=_package_source(),
         columns=list(frame.columns),
     )
 
