@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/genomic-benchmarks/genomic-benchmarks-leaderboard/actions/workflows/ci.yml/badge.svg)](https://github.com/genomic-benchmarks/genomic-benchmarks-leaderboard/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Status](https://img.shields.io/badge/status-pre--launch-orange)](#the-tables)
 
 ### Know what the benchmark gave away.
@@ -165,4 +165,4 @@ request to a row in the table.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Apache License 2.0 — see [LICENSE](LICENSE).
