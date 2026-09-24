@@ -185,22 +185,13 @@ cython_debug/
 # left from. The docs/ rules this file inherited from genomic-benchmarks-qc were
 # already removed and stay removed.
 
-# Working documents, kept locally and not published. The contract, the
-# vocabulary and the plan are how the two repos stay agreed with each other;
-# they are not something a visitor to the leaderboard needs, and the plan in
-# particular records decisions still being made.
-CONTRACT.md
+NEXT.md
 VOCABULARY.md
 *_plan.html
 *_plan.md
 
+retired/
+
 # The vocabulary checker. Runs locally against the working documents above, so
 # it ships with them rather than with the repo.
 tools/
-
-# This handoff document, like the rest of the working documents above.
-HANDOFF.md
-
-# The running list of what genomic-benchmarks-data still needs to provide.
-# Shared with whoever develops that package; not something a visitor needs.
-DATA_PACKAGE.md
