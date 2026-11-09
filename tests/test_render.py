@@ -168,8 +168,8 @@ def test_no_overlap_and_no_scan_are_different_sentences():
 
 
 def test_a_pass_carries_the_note_that_stops_it_reading_as_clean():
-    """`VOCABULARY.md`: a `Pass` establishes only that these ten checks do not
-    separate the classes. Rendered on every table that has one, not once at the top.
+    """A `Pass` establishes only that these ten checks do not separate the classes.
+    Rendered on every table that has one, not once at the top.
     """
     note = "establishes only that these ten checks do not separate the classes"
     assert note in line_for(a_panel(leakage=a_leakage(0, 0)))

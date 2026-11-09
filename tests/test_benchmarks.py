@@ -62,7 +62,7 @@ def test_the_positive_label_is_the_package_s():
 def test_normalize_task_absorbs_the_capitalisation_that_bit_twenty_datasets():
     assert benchmarks.normalize_task("Binary classification") == "binary_classification"
     assert benchmarks.normalize_task("Binary Classification") == "binary_classification"
-    with pytest.raises(ValueError, match="CONTRACT.md"):
+    with pytest.raises(ValueError, match="not one of the four"):
         benchmarks.normalize_task("Ranking")
 
 

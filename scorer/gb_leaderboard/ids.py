@@ -88,7 +88,7 @@ class SequenceId(NamedTuple):
 
     @property
     def qc_query_name(self) -> str:
-        """`seq_142_test` — the other half of the round trip in section 3."""
+        """`seq_142_test` — the other half of the round trip in the module docstring."""
         return f"seq_{self.index}_{self.split}"
 
 

@@ -42,7 +42,7 @@ from . import ids
 # included datasets. Four collections wrote `Binary classification` and two wrote
 # `Binary Classification` earlier in the corpus's life, which is why comparing raw
 # strings is not safe and why this mapping is keyed on a normalized form.
-# Multiclass and multi-label are out of scope for v1 (CONTRACT.md 1) and are
+# Multiclass and multi-label are out of scope for v1 and are
 # absent from the included set, but they are named here so an out-of-scope task
 # arrives as a stated exclusion rather than a KeyError.
 _TASKS = {
@@ -104,8 +104,8 @@ def normalize_task(task_type: str) -> str:
         return _TASKS[key]
     except KeyError:
         raise ValueError(
-            f"task type {task_type!r} is not one of the four in CONTRACT.md "
-            f"section 2. Known spellings: {sorted(_TASKS)}"
+            f"task type {task_type!r} is not one of the four the leaderboard knows. "
+            f"Known spellings: {sorted(_TASKS)}"
         ) from None
 
 
@@ -159,8 +159,8 @@ class Split:
 class Benchmark:
     """One benchmark: a dataset, with the target folded into its name.
 
-    `CONTRACT.md` section 2 — a dataset is a benchmark, there is no separate
-    row-set level, and the ID is `<collection>:<dataset>`.
+    A dataset is a benchmark: there is no separate row-set level, and the ID is
+    `<collection>:<dataset>`.
     """
 
     collection: str
@@ -188,7 +188,7 @@ class Benchmark:
         if len(versions) != 1:
             raise ValueError(
                 f"{self.benchmark_id}: splits disagree on major version "
-                f"{sorted(versions)}. Versions are per dataset (CONTRACT.md 4), "
+                f"{sorted(versions)}. Versions are per dataset, "
                 f"so this is a corrupt snapshot rather than a supported state."
             )
         return versions.pop()
@@ -239,7 +239,7 @@ class Benchmark:
     def positive_label(self) -> str:
         """Which `label_categories` key a prediction is the score for.
 
-        The data package's `positive_label` (CONTRACT.md 6). Raises when it is
+        The data package's `positive_label`. Raises when it is
         missing or names no class, because guessing which class a prediction
         scores is silently wrong rather than loudly wrong.
         """

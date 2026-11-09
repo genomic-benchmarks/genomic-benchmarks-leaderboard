@@ -84,7 +84,7 @@ through exactly this route.
    submission it accepts.
 
 5. **Open the pull request.** CI runs the same `validate` and comments its report.
-   It collects every problem before giving up, so one round trip tells you about <!-- vocab-ok: flaw # the validator's own term for a malformed submission file, not a claim about a dataset -->
+   It collects every error before giving up, so one round trip tells you about
    all of them rather than the first.
 
 6. **On merge** the tables regenerate. `gb-leaderboard build` scores every
@@ -177,8 +177,7 @@ honest answer rather than an inference:
    the Core Set for exactly this reason, and not something warmer.
 
 The per-check results and a report for every dataset are in the
-[QC record on Zenodo](https://doi.org/10.5281/zenodo.22288543), which each table links. `VOCABULARY.md` is the
-convention all of this copy is bound by.
+[QC record on Zenodo](https://doi.org/10.5281/zenodo.22288543), which each table links.
 
 ## Rules
 

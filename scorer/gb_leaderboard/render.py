@@ -13,10 +13,8 @@ public. It also diffs, and it cannot go stale against its input, because there i
 one generator, one input and a `--check` gate in CI.
 
 **Every word of reader-facing copy is in `COPY`, at the top of this module.** Not
-tidiness: `tools/vocab_check.py` reads markdown, so putting the copy in one block
-means running it over the *output* checks the sentences a reader actually sees,
-rather than checking a template and hoping. Two copies of a caveat is how a
-project ends up making two different claims about one measurement.
+tidiness: two copies of a caveat is how a project ends up making two different
+claims about one measurement.
 
 **No number in the prose is typed.** The row counts, the check counts, the probe
 AUROC and the overlap percentages are all read from the QC results and the pins at
@@ -63,8 +61,8 @@ TABLE_SECONDARY = {"binary_classification": ("auroc",)}
 # `{placeholders}` are filled by this module and a placeholder with no value
 # stops the render rather than reaching a reader. Where a sentence came from the
 # copy block the site used, it is kept word for word: the wording was argued
-# through `VOCABULARY.md` once and rewording it here would be re-litigating it
-# somewhere nobody would look for the argument.
+# once and rewording it here would be re-litigating it somewhere nobody would look
+# for the argument.
 COPY = {
     "title": "Results",
     "lede": (
@@ -269,10 +267,10 @@ def anchor(heading: str) -> str:
 def qc_line(panel: qc.Panel, record: str) -> list[str]:
     """The sentences that go above one table, in order.
 
-    Each is a fact from the QC results rather than a reading of them.
-    `VOCABULARY.md` is what governs the wording: a flag is the tool's output and
-    never a judgement about the dataset, and a `Pass` establishes only that these
-    ten checks do not separate the classes.
+    Each is a fact from the QC results rather than a reading of them. The wording
+    holds to two rules: a flag is the tool's output and never a judgement about the
+    dataset, and a `Pass` establishes only that these ten checks do not separate
+    the classes.
     """
     return [
         *_flag_sentences(panel),
