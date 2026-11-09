@@ -1,7 +1,7 @@
 """`gb-leaderboard render` — `results.json` becomes the published tables.
 
-Reads `results/results.json`, the QC snapshot beside it and the pins, and writes
-two things: `RESULTS.md`, which holds every table, and the marked region of
+Reads `results/results.json`, the pins, and the QC results published on Zenodo
+(through `genomic-benchmarks-data`), and writes two things: `RESULTS.md`, which holds every table, and the marked region of
 `README.md`, which holds one row per benchmark. Both are committed, so a pull
 request that changes a published number shows the number changing, in review,
 next to the submission that caused it.
@@ -19,10 +19,9 @@ rather than checking a template and hoping. Two copies of a caveat is how a
 project ends up making two different claims about one measurement.
 
 **No number in the prose is typed.** The row counts, the check counts, the probe
-AUROC and the overlap percentages are all read from the snapshot and the pins at
+AUROC and the overlap percentages are all read from the QC results and the pins at
 render time. A count written into prose is a count nothing recomputes, and it goes
-stale silently — which on this particular page means publishing a claim about an
-audit that has since been re-run.
+stale silently.
 
 Three rules the tables obey, all of them decided before there was anything to
 render:
@@ -32,8 +31,8 @@ render:
   is where the comparison that is honest lives.
 - **`runs` is never the sort key** and nothing implies more runs is better. A
   deterministic model with one run is not worse than a stochastic one with three.
-- **Eleven tables, not ten.** `miRBench:AGO2_eCLIP_Manakov2022` has two scoring
-  splits at very different sizes, and they are never silently one.
+- **One table per scoring split.** `miRBench:AGO2_eCLIP_Manakov2022` has two
+  scoring splits at very different sizes, so it has two tables, never one.
 
 An empty table is a sentence rather than a blank grid, because a blank grid reads
 as a rendering failure rather than as an invitation.
@@ -53,6 +52,11 @@ README_MD = REPO / "README.md"
 
 BEGIN = "<!-- results:begin -->"
 END = "<!-- results:end -->"
+
+# The secondary metrics a table shows after its interval, by task. AUROC on a
+# classification table, so an entry reads in the units of the probe AUROC in the
+# QC line above it.
+TABLE_SECONDARY = {"binary_classification": ("auroc",)}
 
 # Every reader-facing sentence, in one block. See the module docstring.
 #
@@ -84,14 +88,17 @@ COPY = {
         "The `Runs` column states how many prediction files an entry averaged. It "
         "is never the sort key, because a deterministic model with one run is not "
         "worse than a stochastic one with three.",
-        "One public metric per task type, so any two entries on a benchmark are "
-        "directly comparable: AUROC for binary classification, Spearman ρ for "
-        "regression. Secondary metrics are computed and stored for every "
-        "submission whether or not a table renders them.",
-        "The line above each table is what `genomic-benchmarks-qc` measured about "
-        "that dataset. Every separability number in it is a lower bound on what a "
-        "learned model could recover, so it is a floor a submission has to beat "
-        "rather than a caveat to skip.",
+        "One public metric per benchmark, the `scoring_metric` "
+        "`genomic-benchmarks-data` states for the dataset, so any two entries on "
+        "a benchmark are directly comparable; each table names it in its header. "
+        "Secondary metrics are computed and stored for every submission whether "
+        "or not a table renders them.",
+        "The line above each table is what `genomic-benchmarks-qc` measured on "
+        "the split the table scores. Every separability number in it is a lower "
+        "bound on what a learned model could recover, so it is a floor a "
+        "submission has to beat rather than a caveat to skip. The probe figures "
+        "are AUROC, so a classification table also shows each entry's AUROC, "
+        "beside the public metric and never as the sort key.",
     ],
     "tables_heading": "The tables",
     "facts": "{task} · {train_rows} train rows · scored on `{split}` ({split_rows} rows) · dataset version {version}",
@@ -100,13 +107,15 @@ COPY = {
         "binary_classification": "Binary classification",
         "regression": "Regression",
     },
-    "metric_names": {"auroc": "AUROC", "spearman": "Spearman ρ"},
+    # Every metric a table can name: the ones `benchmarks.SCORING_METRICS` can
+    # make public, and the ones in `TABLE_SECONDARY`.
+    "metric_names": {"auprc": "Average precision", "spearman": "Spearman ρ", "auroc": "AUROC"},
     "submission_types": {
         "maintainer_baseline": "maintainer baseline",
         "community": "community",
     },
-    # The six probe checks and three integrity checks, as prose. The snapshot
-    # spells them as the audit reports them, which is the right spelling for a
+    # The six probe checks and three integrity checks, as prose. The QC tables
+    # spell them as the tool reports them, which is the right spelling for a
     # column heading and the wrong one mid-sentence.
     "check_prose": {
         "Sequence lengths": "sequence length",
@@ -133,7 +142,7 @@ COPY = {
     "flags_breakdown_fail": "`Fail` on {n}",
     "flags_breakdown_warning": "`Warning` on {n}",
     "flags_unknown": (
-        "{n_unknown} further check(s) are `Unknown` — they ran and could not be "
+        "Another {n_unknown} check(s) are `Unknown` — they ran and could not be "
         "scored, which is not a `Pass`."
     ),
     "probe": (
@@ -141,38 +150,28 @@ COPY = {
         "`{split}` split from that feature alone."
     ),
     "probe_other_split": (
-        "The strongest single probe is {probe}. The audit reports no probe AUROC "
-        "for the `{split}` split of this dataset; its strongest measurement is "
-        "{auroc}, on `{measured_on}`."
+        "The QC reports no probe AUROC for the `{split}` split of this dataset. "
+        "On `{measured_on}`, the strongest single probe, {probe}, reaches AUROC "
+        "{auroc}."
     ),
     "no_probe": "No probe reported an AUROC for this dataset.",
-    "leakage_none": (
-        "The leakage scan found no rows of one split present in another."
-    ),
+    "leakage_none": "The leakage scan found no rows of `{query}` in `{target}`.",
     "leakage_some": "{pct} of the rows in `{query}` were also found in `{target}`.",
     "leakage_reverse": (
         "The same comparison the other way: {pct} of the rows in `{target}` were "
         "found in `{query}`."
     ),
-    "leakage_scope": (
-        "The largest of the {n} split comparisons the scan made on this dataset."
-    ),
-    "leakage_other_split": (
-        "That comparison is the dataset's worst and does not involve the "
-        "`{split}` split this table scores."
-    ),
     "leakage_absent": (
-        "The leakage scan had nothing to compare: this dataset ships one split "
-        "only."
+        "The leakage scan made no comparison for the `{split}` split, so it was "
+        "not screened for leakage."
     ),
     "pass_note": (
         "No check flagged `Warning` or `Fail`. That establishes only that these "
         "ten checks do not separate the classes."
     ),
     "provenance": (
-        "Measured by `genomic-benchmarks-qc`, audit run `{run_label}`. The "
-        "per-check detail and the full report for this dataset are the audit's to "
-        "publish."
+        "Measured by `genomic-benchmarks-qc`. The per-check results and a report "
+        "for every dataset are in [Zenodo record {record}]({url})."
     ),
     "note_two_scoring_splits": (
         "**Two scoring splits.** This benchmark is scored on {n} splits — "
@@ -198,8 +197,9 @@ COPY = {
     "index_metric_word": "public metric",
     "index_empty": "—",
     "index_note": (
-        "Generated from `results/results.json`; the full tables, each with the "
-        "line the audit measured above it, are in [RESULTS.md](RESULTS.md)."
+        "Generated from `results/results.json`; the full tables, each headed by "
+        "what `genomic-benchmarks-qc` measured on its split, are in "
+        "[RESULTS.md](RESULTS.md)."
     ),
 }
 
@@ -266,32 +266,31 @@ def anchor(heading: str) -> str:
 # --- the QC line -----------------------------------------------------------
 
 
-def qc_line(panel: qc.Panel, split: str, provenance: dict) -> list[str]:
+def qc_line(panel: qc.Panel, record: str) -> list[str]:
     """The sentences that go above one table, in order.
 
-    Each is a fact from the snapshot rather than a reading of it. `VOCABULARY.md`
-    is what governs the wording: a flag is the tool's output and never a judgement
-    about the dataset, and a `Pass` establishes only that these ten checks do not
-    separate the classes.
+    Each is a fact from the QC results rather than a reading of them.
+    `VOCABULARY.md` is what governs the wording: a flag is the tool's output and
+    never a judgement about the dataset, and a `Pass` establishes only that these
+    ten checks do not separate the classes.
     """
     return [
         *_flag_sentences(panel),
-        _probe_sentence(panel, split),
-        *_leakage_sentences(panel, split),
-        *([COPY["pass_note"]] if panel.overall_verdict == "Pass" else []),
-        _fill(COPY["provenance"], run_label=provenance["run_label"]),
+        _probe_sentence(panel),
+        *_leakage_sentences(panel),
+        *([COPY["pass_note"]] if _all_pass(panel) else []),
+        _fill(COPY["provenance"], record=record, url=qc.record_url(record)),
     ]
 
 
-def _flag_sentences(panel: qc.Panel) -> list[str]:
-    """How the nine class-distribution checks came out, counted from the flags.
+def _all_pass(panel: qc.Panel) -> bool:
+    """Every check scored on this split, and none was flagged `Warning` or `Fail`."""
+    return panel.worst_flag == "Pass" and "Unknown" not in panel.flags.values()
 
-    Counted here rather than read from `n_checks_failed` and `n_checks_warning`,
-    even though the snapshot carries both. `qc.read()` validates the two summary
-    columns against the ten flags beside them and does not validate the counts, so
-    the flags are the checked quantity and the counts are not.
-    """
-    flags = [check.flag for check in panel.class_checks]
+
+def _flag_sentences(panel: qc.Panel) -> list[str]:
+    """How the nine class-distribution checks came out on this split."""
+    flags = [panel.flags.get(name) for name in qc.CLASS_CHECKS]
     scored = [flag for flag in flags if flag in ("Pass", "Warning", "Fail")]
     unknown = sum(1 for flag in flags if flag == "Unknown")
     n_fail = sum(1 for flag in scored if flag == "Fail")
@@ -316,95 +315,62 @@ def _flag_sentences(panel: qc.Panel) -> list[str]:
     return [first]
 
 
-def _probe_sentence(panel: qc.Panel, split: str) -> str:
+def _probe_sentence(panel: qc.Panel) -> str:
     """What one hand-crafted feature recovers, and on which rows.
 
-    The distinction this makes is load-bearing. `max_probe_auroc` is the maximum
-    over every split the audit measured, and on two of the ten Core Set benchmarks
-    the only measurement is on `train`. Printing that figure under a `test` table
-    would attribute a number to rows it was not computed on, which is the one
-    thing a page comparing scores on those rows must not do.
+    The AUROC is the one measured on this split. Where the QC measured none here,
+    the sentence says so and names the split the strongest measurement is from,
+    rather than printing a figure from `train` under a table scored on `test`.
     """
-    if panel.strongest_probe is None or panel.max_probe_auroc is None:
-        return COPY["no_probe"]
-    probe = COPY["check_prose"].get(panel.strongest_probe, panel.strongest_probe)
-
-    on_split = panel.probe_auroc_on(split)
+    on_split = panel.strongest_probe()
     if on_split is not None:
+        name, auroc = on_split
         return _fill(
-            COPY["probe"], probe=probe, auroc=_number(on_split), split=split
+            COPY["probe"],
+            probe=COPY["check_prose"].get(name, name),
+            auroc=_number(auroc),
+            split=panel.split,
         )
 
-    measured_on = max(
-        panel.probe_auroc_by_split, key=lambda name: panel.probe_auroc_by_split[name]
-    )
+    elsewhere = [
+        (*found, split)
+        for split in sorted(panel.probe_aurocs)
+        if (found := panel.strongest_probe(split)) is not None
+    ]
+    if not elsewhere:
+        return COPY["no_probe"]
+    name, auroc, measured_on = max(elsewhere, key=lambda found: found[1])
     return _fill(
         COPY["probe_other_split"],
-        probe=probe,
-        split=split,
-        auroc=_number(panel.probe_auroc_by_split[measured_on]),
+        probe=COPY["check_prose"].get(name, name),
+        split=panel.split,
+        auroc=_number(auroc),
         measured_on=measured_on,
     )
 
 
-def _leakage_sentences(panel: qc.Panel, split: str) -> list[str]:
-    """The overlap the scan found, with both splits named.
-
-    `max_leaked_test_pct` is the percentage of the *query* side of one comparison
-    found in the *target* side, and `worst_leakage_comparison` is
-    `"<target> vs <query>"` for that same comparison. Naming them rather than
-    saying "the test split" is not pedantry: the query side is `val` rather than
-    `test` on 25 of the 93 datasets, so the shorter sentence would describe the
-    wrong rows on a quarter of the corpus.
-
-    The snapshot carries the dataset's worst comparison and not one figure per
-    split, so on `miRBench:AGO2_eCLIP_Manakov2022` the worst is
-    `train vs test_leftout` and it appears above the `test` table as well. Said
-    outright rather than left to be inferred from the two split names, because a
-    percentage under a table is read as being about that table.
-    """
-    if panel.max_leaked_test_pct is None:
-        return [COPY["leakage_absent"]]
-    if panel.max_leaked_test_pct == 0:
-        return [COPY["leakage_none"]]
-
-    target, _, query = (panel.worst_leakage_comparison or " vs ").partition(" vs ")
-    sentences = [
-        _fill(
-            COPY["leakage_some"],
-            pct=_pct(panel.max_leaked_test_pct),
-            query=query,
-            target=target,
-        )
+def _leakage_sentences(panel: qc.Panel) -> list[str]:
+    """How much of this split the scan found in the split it was compared with."""
+    leakage = panel.leakage
+    if leakage is None:
+        return [_fill(COPY["leakage_absent"], split=panel.split)]
+    names = {"query": panel.split, "target": leakage.against}
+    if leakage.pct_found_in_against == 0 and leakage.pct_of_against_found == 0:
+        return [_fill(COPY["leakage_none"], **names)]
+    return [
+        _fill(COPY["leakage_some"], pct=_pct(leakage.pct_found_in_against), **names),
+        _fill(COPY["leakage_reverse"], pct=_pct(leakage.pct_of_against_found), **names),
     ]
-    if panel.max_leaked_train_pct is not None:
-        sentences.append(
-            _fill(
-                COPY["leakage_reverse"],
-                pct=_pct(panel.max_leaked_train_pct),
-                query=query,
-                target=target,
-            )
-        )
-    if (panel.n_split_comparisons or 0) > 1:
-        sentences.append(
-            _fill(COPY["leakage_scope"], n=_spelled(panel.n_split_comparisons))
-        )
-    if split not in (target, query):
-        sentences.append(_fill(COPY["leakage_other_split"], split=split))
-    return sentences
 
 
 # --- the tables ------------------------------------------------------------
 
 
 def sections(document: dict) -> list[dict]:
-    """One entry per published table, in Core Set rank order then split order.
+    """One entry per published table, in Core Set order then split order.
 
-    Eleven of them for ten benchmarks. The order is the pin's, which carries the
-    facet-coverage argument (`CONTRACT.md` §8), rather than alphabetical or by
-    score — a leaderboard whose table order moved with its results would make
-    every diff unreadable.
+    The order is the pin's rather than alphabetical or by score: a leaderboard
+    whose table order moved with its results would make every diff unreadable.
     """
     by_key: dict[tuple[str, str], list[dict]] = {}
     for row in document["results"]:
@@ -435,12 +401,20 @@ def _table(section: dict) -> list[str]:
     Entries are ranked on the public metric, descending, and the rank is a row
     number. Ties keep the order `results.json` had them in, which is by submission
     directory: an arbitrary but stable tiebreak, so two entries at the same value
-    do not swap places between two renders.
+    do not swap places between two renders. The `TABLE_SECONDARY` columns follow
+    the interval and are never the sort key.
     """
     benchmark = section["benchmark"]
     metric = COPY["metric_names"][benchmark.public_metric]
     if not section["entries"]:
         return [COPY["empty_table"]]
+
+    shown = [
+        name
+        for name in TABLE_SECONDARY.get(benchmark.task, ())
+        if name != benchmark.public_metric
+    ]
+    after_interval = COPY["columns"].index("{ci_label}") + 1
 
     ranked = sorted(
         section["entries"],
@@ -452,28 +426,30 @@ def _table(section: dict) -> list[str]:
         else column
         for column in COPY["columns"]
     ]
+    header[after_interval:after_interval] = [COPY["metric_names"][name] for name in shown]
     lines = [
         "| " + " | ".join(header) + " |",
         "|" + "|".join("---" for _ in header) + "|",
     ]
     for rank, row in enumerate(ranked, start=1):
-        interval = row["confidence_interval"]
-        lines.append(
-            "| "
-            + " | ".join(
-                [
-                    str(rank),
-                    row["method_name"],
-                    "n/a" if row["public_value"] is None else _number(row["public_value"], 4),
-                    _interval(interval),
-                    str(row["runs"]),
-                    COPY["submission_types"][row["submission_type"]],
-                    row["submitted"],
-                ]
-            )
-            + " |"
-        )
+        cells = [
+            str(rank),
+            row["method_name"],
+            _value(row["public_value"]),
+            _interval(row["confidence_interval"]),
+            str(row["runs"]),
+            COPY["submission_types"][row["submission_type"]],
+            row["submitted"],
+        ]
+        cells[after_interval:after_interval] = [
+            _value(row["secondary"].get(name)) for name in shown
+        ]
+        lines.append("| " + " | ".join(cells) + " |")
     return lines
+
+
+def _value(value: float | None) -> str:
+    return "n/a" if value is None else _number(value, 4)
 
 
 def _ci_label(rows: list[dict]) -> str:
@@ -530,10 +506,11 @@ def _notes(section: dict) -> list[str]:
 # --- the two documents -----------------------------------------------------
 
 
-def results_markdown(document: dict, panels: dict | None = None, provenance: dict | None = None) -> str:
-    """The whole of `RESULTS.md`."""
-    panels = qc.panels() if panels is None else panels
-    provenance = qc.provenance() if provenance is None else provenance
+def results_markdown(
+    document: dict, qc_results: tuple[dict, str] | None = None
+) -> str:
+    """The whole of `RESULTS.md`. `qc_results` defaults to `qc.published()`."""
+    panels, record = qc.published() if qc_results is None else qc_results
     built = sections(document)
 
     lines = [
@@ -558,11 +535,13 @@ def results_markdown(document: dict, panels: dict | None = None, provenance: dic
     lines += ["", f"## {COPY['tables_heading']}", ""]
 
     for section in built:
-        panel = panels[section["benchmark"].benchmark_id]
+        key = (section["benchmark"].benchmark_id, section["split"].split)
+        if key not in panels:
+            raise qc.QCInvalid(f"the QC results have no {key[0]} [{key[1]}]")
         lines += [f"### {section['heading']}", "", _facts(section), ""]
         for note in _notes(section):
             lines += [note, ""]
-        lines += ["> " + sentence for sentence in qc_line(panel, section["split"].split, provenance)]
+        lines += ["> " + sentence for sentence in qc_line(panels[key], record)]
         lines += [""]
         lines += _table(section)
         lines += [""]
@@ -656,8 +635,8 @@ def read_results(path: Path | str | None = None) -> dict:
     if not path.is_file():
         raise FileNotFoundError(
             f"{path} does not exist. `gb-leaderboard build` writes it, including "
-            f"when there are no submissions -- an empty file is the launch state "
-            f"and renders eleven empty tables."
+            f"when there are no submissions -- an empty file renders every table "
+            f"empty."
         )
     return json.loads(path.read_text(encoding="utf-8"))
 

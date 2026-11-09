@@ -1,39 +1,30 @@
 """The benchmark registry: 93 identifiers, pinned, and never typed by hand.
 
-Step 2.10. Every benchmark name in this repository comes from here. The authority
-is `data/frozen_splits.csv`, a snapshot of the corpus's own freeze fixture, so a
-renamed collection is a one-line diff in one file rather than a search through
-prose. The rename that motivated it — `genomic-benchmarks_v1` to
-`genomic-benchmarks`, which rewrites every sequence ID in that collection — was
-found in 24 places by a grep that a first pass had missed.
-
-Four files, and the difference between them is who decides:
+Every benchmark name in this repository comes from here, and everything here
+resolves offline, from three files in `data/`:
 
 `frozen_splits.csv`
     What the corpus froze: 234 splits, their row counts, their ID digests, their
-    `split_hash`, and whether the split may be redistributed. Not ours to decide,
-    and not ours to edit — regenerate it from `datasets/frozen_ids.csv`.
+    `split_hash`, and whether the split may be redistributed. Regenerate it with
+    `scripts/regenerate_frozen_splits.py`; never edit it.
 
 `core_set.csv`
-    Which ten the leaderboard launches on, in selection rank order. Also not ours
-    to decide: the Core Set is the audit's selection over the corpus and the data
-    package states it through `gbd.list_core_set()`, so this is a pin of that
-    answer — regenerate it with `scripts/regenerate_core_set.py`.
-
-`leaderboard.toml`
-    What the leaderboard decided: which splits are scored and which class is
-    positive where the data does not say. Ours, and deliberately not asked of the
-    data package (DATA_PACKAGE.md 4.4, 4.5).
+    The Core Set: which benchmarks the leaderboard scores. Membership is the data
+    package's `core_set` flag. Regenerate it with `scripts/regenerate_core_set.py`.
 
 `dataset_info_snapshot.csv`
-    A stand-in for `gbd.get_dataset_info()`, which cannot run yet. **Temporary.**
-    See `data/README.md` for what deletes it.
+    `gbd.get_dataset_info()` for all 93 datasets: task type, sequence and label
+    columns, classes, positive label, scoring splits and scoring metric.
+    Regenerate it with `scripts/regenerate_dataset_info.py`.
 
-Identity here is offline by construction: because the snapshot carries `n_rows`,
-`id_prefix` and `ids_sha256` per split and the ID scheme is positional, a split's
-entire ID set regenerates from 234 rows of CSV. So the validator's hardest check —
-the submitted IDs are exactly the scoring split's ID set — needs no package, no
-network and none of the 1.1 GB corpus.
+All three are copies of what `genomic-benchmarks-data` states, pinned so that
+validating a pull request needs no install, and compared against the package by
+the `contract` job.
+
+Because the snapshot carries `n_rows`, `id_prefix` and `ids_sha256` per split and
+the ID scheme is positional, a split's entire ID set regenerates from CSV. So the
+validator's hardest check -- the submitted IDs are exactly the scoring splits' ID
+sets -- needs no package, no network and no download.
 """
 
 from __future__ import annotations
@@ -41,10 +32,9 @@ from __future__ import annotations
 import csv
 import functools
 import json
-import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from importlib import resources
-from typing import Iterator, Sequence
+from typing import Iterable, Iterator, Sequence
 
 from . import ids
 
@@ -66,21 +56,13 @@ _TASKS = {
 
 IN_SCOPE_TASKS = frozenset({"binary_classification", "regression"})
 
-# Derived from task type once, here, and never stored per dataset: writing
-# `public_metric: auroc` into 93 metadata entries is 93 chances to drift
-# (CONTRACT.md 6). AUROC because it is threshold-free and is the statistic
-# `genomic-benchmarks-qc` reports, so the QC panel and the table above it speak the
-# same units; Spearman because it is rank-based and needs no agreement on output
-# scale across targets that vary by orders of magnitude.
-PUBLIC_METRIC = {
-    "binary_classification": "auroc",
-    "regression": "spearman",
-}
-
-# Computed and stored for every submission, not rendered by default. Not private:
+# Every metric the scorer computes, per task. The public one is the dataset's
+# `scoring_metric` in the data package's metadata; the rest are secondary, computed
+# and stored for every submission and not rendered by default. Not private:
 # `results.json` is committed to a public repository.
-SECONDARY_METRICS = {
+METRICS = {
     "binary_classification": (
+        "auroc",
         "auprc",
         "accuracy",
         "balanced_accuracy",
@@ -88,12 +70,20 @@ SECONDARY_METRICS = {
         "mcc",
         "brier",
     ),
-    "regression": ("pearson", "r2", "mse", "mae"),
+    "regression": ("spearman", "pearson", "r2", "mse", "mae"),
+}
+
+# The package's spelling of a `scoring_metric`, normalized, to the scorer's name.
+# A spelling not listed here stops the build rather than scoring a metric the
+# package did not ask for.
+SCORING_METRICS = {
+    "average precision score": "auprc",
+    "spearman correlation": "spearman",
 }
 
 # Meaningless on a logit, so computed only when `score_scale: probability` is
 # declared. Silently computing Brier on a logit publishes a number that looks like
-# a finding and is not one; the CNN in `model_experiment` writes -3.75 and 1.66.
+# a finding and is not one; a CNN's raw output is a logit such as -3.75 or 1.66.
 CALIBRATION_SENSITIVE = frozenset({"accuracy", "balanced_accuracy", "f1", "mcc", "brier"})
 
 # Three values, from the corpus's licence audit. `permitted` means the split file
@@ -184,7 +174,8 @@ class Benchmark:
     seq_col: tuple[str, ...] = ()
     label_col: str | None = None
     label_categories: dict[str, str] | None = None
-    positive_label_choice: str | None = field(default=None, repr=False)
+    stated_positive_label: str | None = None
+    stated_scoring_metric: str | None = None
 
     @property
     def benchmark_id(self) -> str:
@@ -227,36 +218,43 @@ class Benchmark:
 
     @property
     def public_metric(self) -> str:
-        return PUBLIC_METRIC[self.task]
+        """The metric a table publishes: the package's `scoring_metric`."""
+        if self.stated_scoring_metric is None:
+            raise SpecUnavailable(self.benchmark_id, "scoring_metric")
+        key = " ".join(self.stated_scoring_metric.strip().lower().split())
+        metric = SCORING_METRICS.get(key)
+        if metric is None:
+            raise ValueError(
+                f"{self.benchmark_id}: scoring_metric {self.stated_scoring_metric!r} "
+                f"is not one the scorer knows. Known spellings: {sorted(SCORING_METRICS)}"
+            )
+        if metric not in METRICS[self.task]:
+            raise ValueError(
+                f"{self.benchmark_id}: scoring_metric {self.stated_scoring_metric!r} "
+                f"is not a metric for {self.task}"
+            )
+        return metric
 
     @property
     def positive_label(self) -> str:
         """Which `label_categories` key a prediction is the score for.
 
-        The convention and the field are the same thing: a prediction is the score
-        for `positive_label` (CONTRACT.md 6). Read off the class names where one of
-        them is literally `positive`, which covers 71 of 75; taken from
-        `leaderboard.toml` for the four where the choice is ours; and raising
-        otherwise, because a benchmark whose classes are `sensitive` and
-        `resistant` must stop the build rather than have a class picked for it.
+        The data package's `positive_label` (CONTRACT.md 6). Raises when it is
+        missing or names no class, because guessing which class a prediction
+        scores is silently wrong rather than loudly wrong.
         """
         if self.task != "binary_classification":
             raise ValueError(
                 f"{self.benchmark_id} is {self.task}, which has no positive label"
             )
-        if self.positive_label_choice is not None:
-            return self.positive_label_choice
-        categories = self.label_categories or {}
-        named = [key for key, value in categories.items() if str(value).lower() == "positive"]
-        if len(named) == 1:
-            return named[0]
-        raise ValueError(
-            f"{self.benchmark_id}: label_categories {categories!r} does not name a "
-            f"`positive` class, and no choice is recorded in leaderboard.toml. "
-            f"Which class a prediction scores is not derivable here, and guessing "
-            f"is silently wrong rather than loudly wrong. Add an entry under "
-            f"[positive_label] and state the choice on the benchmark page."
-        )
+        if self.stated_positive_label is None:
+            raise SpecUnavailable(self.benchmark_id, "positive_label")
+        if self.stated_positive_label not in (self.label_categories or {}):
+            raise ValueError(
+                f"{self.benchmark_id}: positive_label {self.stated_positive_label!r} "
+                f"is not a key of label_categories {self.label_categories!r}."
+            )
+        return self.stated_positive_label
 
     def scoring_split(self, requested: str | None = None) -> Split:
         """The split to score against, checking the request is one of ours.
@@ -291,10 +289,9 @@ class SpecUnavailable(LookupError):
 
     def __init__(self, benchmark_id: str, field_name: str):
         super().__init__(
-            f"{benchmark_id}: {field_name} is not available. It comes from "
-            f"genomic-benchmarks-data via get_dataset_info(); see DATA_PACKAGE.md "
-            f"section 2.1 for why that call cannot run yet, and "
-            f"gb_leaderboard/data/README.md for the stand-in."
+            f"{benchmark_id}: {field_name} is not in data/dataset_info_snapshot.csv. "
+            f"It comes from genomic-benchmarks-data via get_dataset_info(); "
+            f"regenerate the snapshot from the package."
         )
         self.benchmark_id = benchmark_id
         self.field_name = field_name
@@ -304,32 +301,25 @@ def _data_file(name: str) -> str:
     return resources.files(__package__).joinpath("data", name).read_text(encoding="utf-8")
 
 
-@functools.lru_cache(maxsize=1)
-def config() -> dict:
-    """The leaderboard's own decisions, parsed."""
-    return tomllib.loads(_data_file("leaderboard.toml"))
+def core_set_order(member: tuple[str, str]) -> tuple[str, str]:
+    """The sort key for Core Set members: alphabetical, ignoring case."""
+    collection, dataset_name = member
+    return collection.casefold(), dataset_name.casefold()
 
 
 @functools.lru_cache(maxsize=1)
 def _read_core_set() -> tuple[str, ...]:
-    """The pinned Core Set as benchmark IDs, in selection rank order.
+    """The pinned Core Set as benchmark IDs, alphabetically.
 
-    The ranks are checked to be exactly 1..N and the members to be distinct. Both
-    are properties of what `gbd.list_core_set()` returns, so a file that fails
-    either was hand-edited rather than regenerated — and a duplicated rank would
-    otherwise resolve to whichever row sorted first and lose a benchmark quietly.
+    The members are checked to be distinct, so a hand-edited file fails here
+    rather than losing a benchmark quietly.
     """
     rows = list(csv.DictReader(_data_file("core_set.csv").splitlines()))
-    ranks = [int(row["selection_rank"]) for row in rows]
-    if sorted(ranks) != list(range(1, len(rows) + 1)):
-        raise ValueError(
-            f"core_set.csv has {len(rows)} rows and selection ranks {sorted(ranks)}, "
-            f"which are not 1..{len(rows)}. It is a pin, not a list to edit: "
-            f"regenerate it with scripts/regenerate_core_set.py."
-        )
-    ordered = sorted(rows, key=lambda row: int(row["selection_rank"]))
+    members = sorted(
+        ((row["collection"], row["dataset_name"]) for row in rows), key=core_set_order
+    )
     benchmark_ids = tuple(
-        f"{row['collection']}{ids.SEPARATOR}{row['dataset_name']}" for row in ordered
+        f"{collection}{ids.SEPARATOR}{dataset_name}" for collection, dataset_name in members
     )
     if len(set(benchmark_ids)) != len(benchmark_ids):
         raise ValueError(
@@ -375,6 +365,9 @@ def _read_dataset_info() -> dict[tuple[str, str], dict[str, object]]:
             "seq_col": tuple(part for part in row["seq_col"].split("|") if part),
             "label_col": row["label_col"] or None,
             "label_categories": json.loads(row["label_categories"]) if row["label_categories"] else None,
+            "positive_label": row["positive_label"] or None,
+            "scoring_splits": tuple(part for part in row["scoring_splits"].split("|") if part),
+            "scoring_metric": row["scoring_metric"] or None,
         }
     return info
 
@@ -383,28 +376,24 @@ def _read_dataset_info() -> dict[tuple[str, str], dict[str, object]]:
 def registry() -> dict[str, Benchmark]:
     """Every benchmark the leaderboard knows about, keyed by benchmark ID.
 
-    93 of them. Built from the pinned snapshot plus this repository's own config,
-    so it resolves with nothing installed and no network — which is what makes the
-    validator runnable on a pull request that touches one prediction file.
+    93 of them. Built from the pins, so it resolves with nothing installed and no
+    network — which is what makes the validator runnable on a pull request that
+    touches one prediction file.
     """
     frozen = _read_frozen_splits()
     info = _read_dataset_info()
-    settings = config()
-    default_scoring = tuple(settings["scoring"]["default"])
-    per_benchmark = settings["scoring"].get("per_benchmark", {})
-    positive = settings.get("positive_label", {})
 
     out: dict[str, Benchmark] = {}
     for (collection, dataset_name), splits in frozen.items():
         benchmark_id = f"{collection}{ids.SEPARATOR}{dataset_name}"
-        scoring = tuple(per_benchmark.get(benchmark_id, default_scoring))
+        spec = info.get((collection, dataset_name), {})
+        scoring = spec.get("scoring_splits", ())
         missing = [name for name in scoring if name not in splits]
         if missing:
             raise ValueError(
-                f"{benchmark_id}: leaderboard.toml scores {missing}, which the "
-                f"frozen snapshot does not have. Its splits are {sorted(splits)}."
+                f"{benchmark_id}: the package scores {missing}, which the frozen "
+                f"snapshot does not have. Its splits are {sorted(splits)}."
             )
-        spec = info.get((collection, dataset_name), {})
         out[benchmark_id] = Benchmark(
             collection=collection,
             dataset_name=dataset_name,
@@ -417,7 +406,8 @@ def registry() -> dict[str, Benchmark]:
             seq_col=spec.get("seq_col", ()),
             label_col=spec.get("label_col"),
             label_categories=spec.get("label_categories"),
-            positive_label_choice=positive.get(benchmark_id),
+            stated_positive_label=spec.get("positive_label"),
+            stated_scoring_metric=spec.get("scoring_metric"),
         )
     return out
 
@@ -460,23 +450,12 @@ def get(benchmark_id: str) -> Benchmark:
 
 @functools.lru_cache(maxsize=1)
 def launch_set() -> tuple[str, ...]:
-    """The ten Core Set benchmarks, in selection rank order.
+    """The Core Set benchmarks, alphabetically.
 
-    Read from `data/core_set.csv`, which is a pin and not a list this repository
-    maintains: the Core Set is the audit's selection over the corpus, the data
-    package states it through `gbd.list_core_set()`, and `test_contract.py` is
-    what fails when the two stop agreeing. Regenerate the pin rather than editing
-    it — `scripts/regenerate_core_set.py`.
-
-    The pin exists rather than a live call for the same reason `frozen_splits.csv`
-    does: pinning the package has to keep pinning the exact set of benchmarks the
-    leaderboard scores (DATA_PACKAGE.md 5), and `registry()` resolves with nothing
-    installed and no network. Membership that followed whichever wheel happened to
-    be installed would also make removal automatic, which CONTRACT.md 8 says it
-    is not.
-
-    Not sorted: rank 1 is `transcription_factor_prediction_mouse_2` and the order
-    carries the facet-coverage argument (CONTRACT.md 8).
+    Read from `data/core_set.csv`, a pin of the data package's `core_set` flags
+    that `test_contract.py` compares against the package. A pin rather than a live
+    call so that the scored set resolves offline and does not move with whichever
+    build of the package is installed.
     """
     benchmark_ids = _read_core_set()
     for benchmark_id in benchmark_ids:
@@ -484,63 +463,51 @@ def launch_set() -> tuple[str, ...]:
     return benchmark_ids
 
 
-def core_set_drift(stated: Sequence[tuple[str, str]]) -> str | None:
-    """How the pin differs from what the package now states, or `None`.
+def scoring_targets() -> tuple[tuple[Benchmark, Split], ...]:
+    """Every Core Set scoring split, as `(benchmark, split)`, in table order.
+
+    What a submission has to cover: one prediction per ID of each of these. Core
+    Set order, then each benchmark's own scoring-split order.
+    """
+    return tuple(
+        (benchmark, benchmark.splits[name])
+        for benchmark in (get(benchmark_id) for benchmark_id in launch_set())
+        for name in benchmark.scoring_splits
+    )
+
+
+def core_set_drift(stated: Iterable[tuple[str, str]]) -> str | None:
+    """How the pinned Core Set's membership differs from the package's, or `None`.
 
     Takes the package's answer rather than fetching it, so this module stays
-    offline and `gb_leaderboard.truth` stays the only importer of
-    `genomic_benchmarks_data`. Both `test_contract.py` and
-    `scripts/regenerate_core_set.py` report through here, so a developer and CI
-    read the same sentence.
-
-    The two directions are not the same change and the message says which is
-    which (CONTRACT.md 8). A benchmark the package gained is routine: regenerate
-    and ship. A benchmark the package no longer names is not, because results
-    computed against it stay up under the version they were computed on — so that
-    difference needs a decision about the site before the pin moves. Rank alone
-    moving is the third case: the set is unchanged and the order that carries the
-    facet-coverage argument is not, which is a regenerate.
+    offline.
     """
-    pinned = _read_core_set()
-    now = tuple(
+    pinned = set(_read_core_set())
+    now = {
         f"{collection}{ids.SEPARATOR}{dataset_name}"
         for collection, dataset_name in stated
-    )
+    }
     if pinned == now:
         return None
 
-    was, is_now = set(pinned), set(now)
-    gained = [entry for entry in now if entry not in was]
-    lost = [entry for entry in pinned if entry not in is_now]
-
-    if not gained and not lost:
-        return (
-            f"the Core Set holds the same {len(pinned)} benchmarks and their "
-            f"selection ranks have moved. Pinned order {list(pinned)}; the "
-            f"package now states {list(now)}. Regenerate the pin."
-        )
-
     parts = []
+    gained = sorted(now - pinned)
+    lost = sorted(pinned - now)
     if gained:
         parts.append(
-            f"the package states {len(gained)} the pin does not have "
-            f"({', '.join(gained)}) — a routine addition, so regenerate the pin"
+            f"the package flags {len(gained)} the pin does not have "
+            f"({', '.join(gained)})"
         )
     if lost:
         parts.append(
-            f"the pin holds {len(lost)} the package no longer states "
-            f"({', '.join(lost)}) — removing a benchmark is not routine "
-            f"(CONTRACT.md 8), because results computed against it stay up under "
-            f"the version they were computed on. Decide what the site does with "
-            f"those results before regenerating"
+            f"the pin holds {len(lost)} the package no longer flags "
+            f"({', '.join(lost)}); a submission covers every Core Set benchmark, "
+            f"so every published entry was scored on these"
         )
-    return "; ".join(parts) + "."
+    return "; ".join(parts) + ". Regenerate data/core_set.csv and read the diff."
 
 
-# The pin's columns, in file order. Named once because three things need the same
-# list: the drift comparison below, the regeneration script that writes the file,
-# and `_read_frozen_splits()` above, which is the reader they both have to keep
-# satisfied.
+# The pin's columns, in file order.
 FROZEN_SPLIT_COLUMNS = (
     "collection",
     "dataset_name",
@@ -554,41 +521,28 @@ FROZEN_SPLIT_COLUMNS = (
     "id_in_file",
 )
 
-# The three that say what a split *is*, as opposed to how it may be delivered.
-# Separated because the two kinds of drift are not the same event: a split_hash
-# that moved means the rows changed and every result computed against them is
-# stale, while a redistribution that moved means a licence was looked up and only
-# the delivery route changes. `frozen_splits_drift()` reports them apart so the
-# difference survives into the message a maintainer reads.
-_IDENTITY_COLUMNS = ("n_rows", "ids_sha256", "split_hash")
-
+# The columns the data package's metadata states, which is what the pin can be
+# compared against without downloading anything. `id_prefix` and `ids_sha256`
+# derive from `major_version` and `n_rows`; `split_hash` is checked against the
+# served rows every time a split is scored.
+STATED_SPLIT_COLUMNS = ("major_version", "n_rows", "redistribution", "id_in_file")
 
 def frozen_splits_drift(stated: Sequence[dict[str, str]]) -> str | None:
     """How the pin differs from what the package now states, or `None`.
 
-    Takes the package's answer rather than fetching it, for the reason
-    `core_set_drift()` does: this module stays offline and `gb_leaderboard.truth`
-    stays the only importer of `genomic_benchmarks_data`. `tests/test_contract.py`
-    and `scripts/regenerate_frozen_splits.py` both report through here.
-
-    Three kinds of difference, reported separately because they are three
-    different events (`data/README.md`):
+    Compares `STATED_SPLIT_COLUMNS`. Three kinds of difference, reported apart
+    because they are different events:
 
     a split gained or lost
-        The corpus grew or dropped one. Regenerating is right; a lost split wants
-        the same thought a lost benchmark does (`CONTRACT.md` section 8), because
-        results computed against it stay up.
+        The corpus grew or dropped one.
 
-    an identity column moved
-        `n_rows`, `ids_sha256` or `split_hash`. The rows themselves changed, so
-        every published result on that split was computed against different data.
-        This is the one that is not a regeneration — it is a version bump
-        (`CONTRACT.md` section 4), and regenerating the pin without one silently
-        repoints old results at new rows.
+    `n_rows` moved
+        The rows changed, so every result computed against them is stale. That is
+        a major version bump in the corpus, not a regeneration of the pin.
 
     a delivery column moved
-        `redistribution`, `id_in_file`, `major_version`, `id_prefix`. A licence
-        was looked up or a file gained a column. Regenerate.
+        `redistribution`, `id_in_file` or `major_version`: a licence was looked
+        up, a file gained a column, or a version was bumped. Regenerate.
     """
     pinned = {
         (row["collection"], row["dataset_name"], row["split"]): row
@@ -604,12 +558,12 @@ def frozen_splits_drift(stated: Sequence[dict[str, str]]) -> str | None:
     identity: list[str] = []
     delivery: list[str] = []
     for key in sorted(set(pinned) & set(now)):
-        for column in FROZEN_SPLIT_COLUMNS[3:]:
+        for column in STATED_SPLIT_COLUMNS:
             was, is_now = pinned[key][column], str(now[key][column])
             if was != is_now:
                 where = "/".join(key[:2]) + f" [{key[2]}]"
                 sentence = f"{where} {column} {was!r} -> {is_now!r}"
-                if column in _IDENTITY_COLUMNS:
+                if column == "n_rows":
                     identity.append(sentence)
                 else:
                     delivery.append(sentence)
@@ -628,16 +582,14 @@ def frozen_splits_drift(stated: Sequence[dict[str, str]]) -> str | None:
         parts.append(
             f"the pin holds {len(lost)} split(s) the package no longer states "
             f"({', '.join('/'.join(key) for key in lost[:5])}"
-            f"{', ...' if len(lost) > 5 else ''}) — results computed against a "
-            f"split that has gone stay up under the version they were computed "
-            f"on (CONTRACT.md 8), so decide what the site does with them first"
+            f"{', ...' if len(lost) > 5 else ''})"
         )
     if identity:
         parts.append(
-            f"{len(identity)} split(s) changed identity, which means the rows "
+            f"{len(identity)} split(s) changed row count, which means the rows "
             f"changed and every result computed against them was computed "
-            f"against different data — this is a version bump (CONTRACT.md 4) "
-            f"and not a regeneration: {'; '.join(identity[:5])}"
+            f"against different data; that is a version bump in the corpus, "
+            f"not a regeneration: {'; '.join(identity[:5])}"
             f"{'; ...' if len(identity) > 5 else ''}"
         )
     if delivery:

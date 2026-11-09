@@ -6,25 +6,19 @@ and the table in the README, and a committed artefact means every change to a <!
 published number is diffable in git history, in the same pull request as the
 submission that caused it.
 
-Ten benchmarks at launch keeps the file small. One file, not one per benchmark:
-sharding a handful of rows buys nothing, and the renderer reads them all at once
-anyway. Revisit at a hundred entries.
+`.github/workflows/score.yml` writes it on every merge to `main`. A submission
+covers the whole Core Set, so it contributes one row per scoring split: ten rows for
+nine benchmarks, because `miRBench:AGO2_eCLIP_Manakov2022` is scored on `test` and on
+`test_leftout`. One file, not one per benchmark: the renderer reads every row at once.
 
-It exists and holds no rows, and `submissions/` is not empty. Those two facts belong
-together: the eleven maintainer baseline directories score, but only against a
-checkout on a maintainer's machine, and `truth_source: local_corpus` is not
-publishable. The gap between a full `submissions/` and an empty `results.json` is the
-rule below being enforced rather than an oversight. So the eleven tables render
-empty, each under its QC line, and that line is a measured floor a submission has to
-beat.
-
-Every row records the scorer's own version, the dataset version, the data package
-version, the `split_hash`, the scoring split and the run count. A published number that
-cannot say what produced it is not reproducible, and the `manifest.json` written beside
-every existing prediction file in `GenBench2_paper` is the model for this.
+Every row records the scorer's version, the dataset's major version, the
+`split_hash`, the data package version the submitter declared, the build of the
+package that served the truth (`truth_package`: version and git commit), the scoring
+split and the run count. A published number that cannot say what produced it is not
+reproducible.
 
 **No timestamp anywhere in the file.** `gb-leaderboard score --json` puts a `scored_at`
-on the row it prints; `build` drops it, along with the submission path the caller
+on the rows it prints; `build` drops it, along with the submission path the caller
 happened to type. Either would make two builds of the same submissions differ, and
 `build --check` is a CI gate that a stale file has to fail for a reason. What replaces a
 clock is the provenance above, plus `submitted` — the date in the submission's directory
@@ -34,9 +28,8 @@ name, which is a fact git holds rather than one somebody typed.
 by score. Ranking is the renderer's job, and a file sorted by metric would turn one new
 entry into a table's worth of diff.
 
-`gb-leaderboard score` (step 2.5) already emits that row; `--json` prints one. Beyond
-the six fields above it carries the `split_n_rows` and the `redistribution` tier, the
-`positive_label` a classification score was for, the interval with its own seed and
+Beyond the provenance, a row carries the `split_n_rows` and the `redistribution` tier,
+the `positive_label` a classification score was for, the interval with its own seed and
 draw count, `per_run` and `seed_std` where there was more than one run, and
 `secondary_not_computed` — the metrics that were deliberately declined, with the
 reason. An empty Brier column should say *why* it is empty rather than leave a reader
@@ -44,29 +37,19 @@ to guess.
 
 Two fields are there to stop a number being read as more than it is:
 
-- **`truth_source`** is `package`, `package+local_mirror` or `local_corpus`. Only
-  `package` is publishable. The other two mean the row was scored against a checkout on
-  a maintainer's machine — `local_corpus` because the data package was not installed,
-  `package+local_mirror` because it was, and was serving the frozen corpus from a
-  `GenBench2_paper` checkout through `GENOMIC_BENCHMARKS_LOCAL_MIRROR` rather than
-  downloading it. **Neither belongs in a published `results.json`**: nobody else can
-  fetch what either was scored against. They are what let the scoring code be finished
-  and checked before the corpus is uploaded, which is the order the plan asks for.
+- **`truth_source`** is `package` or `local_corpus`. Only `package` is publishable: the
+  truth came from `genomic-benchmarks-data`, which a reader can install and fetch the
+  same rows from. `local_corpus` means the row was scored against the frozen corpus on a
+  maintainer's machine, which is how the scorer is checked against published numbers,
+  and **it never belongs in a published `results.json`**.
 
   `gb-leaderboard build` enforces this rather than trusting it. An unpublishable row
   stops the build; `--allow-local` keeps it and writes to `results.local.json`, which is
   gitignored and which the renderer does not read; and `build.write()` refuses to put
   one in `results.json` even when both the flag and that path are passed.
 
-  The two are not equally close to the real thing, which is why they are distinct
-  values rather than one. `package+local_mirror` is the production code path with the
-  production checks — `split_hash`, row count and the frozen IDs all verified by the
-  package exactly as they will be after the upload — and only the origin of the bytes
-  differs. `local_corpus` is this repository reading CSVs on its own. A run of the
-  first is evidence the scorer works; a run of the second is less.
-- **`redistribution`** is `permitted`, `denied` or `unknown`. On one of the ten launch
-  benchmarks — `nucleotide_benchmarks:splice_sites_donors` — it is not `permitted`, so
-  the site has to tell a reader where to get the split rather than linking ours. That
-  is step 2.9. It was two until 2026-09-03, when the licence behind
-  `mRNABench:translation-efficiency-mouse` was looked up and found to permit
-  redistribution.
+  Whichever route, a split is scored only when its row count, its `split_hash` and its
+  ID set match `scorer/gb_leaderboard/data/frozen_splits.csv`.
+- **`redistribution`** is `permitted`, `denied` or `unknown`. Every Core Set benchmark
+  is `permitted`; a table for one that is not would say where to get the split rather
+  than pointing at the package's copy.

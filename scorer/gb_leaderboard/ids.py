@@ -1,76 +1,44 @@
-"""Sequence IDs: composing them, parsing them, and the round trip that matters.
+"""Sequence IDs and the two digests that pin a split.
 
-`CONTRACT.md` section 3. A sequence ID is
+A sequence ID is
 
     <collection>:<dataset>:<major version>:<split>:<zero-padded index>
-    GUE_v2:transcription_factor_prediction_mouse_2:v1:test:0000142
+    GUE_v2:transcription_factor_prediction_mouse_4:v1:test:0000142
 
-and the index is the 0-based row order of the frozen split file — not a freshly
-assigned counter. That is what makes
+and the index is the 0-based row order of the frozen split file. That makes
 
     GUE_v2:...:v1:test:0000142   <->   seq_142_test
 
-string surgery with no lookup, and it is the promise three existing consumers
-already depend on: the `genomic-benchmarks-qc` hit tables, 92 `qc_baseline`
-prediction files and 123 `model_experiment` prediction files.
+string surgery with no lookup, which the `genomic-benchmarks-qc` hit tables
+depend on.
 
-Nothing here reads a dataset. The two checks a validator needs most — this file was
-submitted against the wrong benchmark, this file is stale against a new major
-version — are prefix comparisons, so they run before a single row is downloaded.
+Nothing here reads a dataset. The two checks a validator needs most -- a file
+submitted against the wrong benchmark, a file stale against a new major version --
+are prefix comparisons, and a split's whole ID set regenerates from `id_prefix` and
+`n_rows` in `data/frozen_splits.csv`.
 
-This module is scheduled for deletion, and the plan is worth writing down
---------------------------------------------------------------------------
+`genomic-benchmarks-data` implements the same scheme in its private
+`_core.identity` and does not export it, so this module is the leaderboard's own
+implementation rather than an import from a private path. The contract test is
+what keeps the two in agreement: it loads every Core Set scoring split through the
+package and checks the served `id` column against these IDs.
 
-There are three implementations of this scheme. `curation/utils.py` in
-`GenBench2_paper` computed every `id` and `split_hash` in the corpus;
-`shared/core/identity.py` in `genomic-benchmarks-data` reimplements it for the
-download path; this is the third. That is two copies too many, and the data
-package's own docstring names the risk: they "have to agree byte for byte or every
-check here fails, and nothing in either repository enforces that."
+Two digests:
 
-**Delete this module once `genomic-benchmarks-data` exports its identity surface
-publicly.** That is item 2.14 in the data package plan — a re-export of
-`ID_INDEX_WIDTH`, `ID_SEPARATOR`, `id_prefix`, `sequence_ids` and
-`parse_sequence_id` from `__init__.py`, five lines, and the code already ships in
-the wheel. Until then `__all__` exports 19 names and none of them come from
-`_core.identity`.
+`ids_sha256`
+    Over the ID list in order. Proves a regenerated ID set is the frozen one.
 
-Do **not** short-circuit that by importing from `_core` directly. It is private by
-name, so it can be restructured without a version bump, and a private-path import
-fails at import time on someone else's refactor. A duplicate guarded by 234 pinned
-digests fails loudly in a test that names the disagreement, which is the better of
-two bad options — so the duplication is deliberate, and temporary.
-
-When the names are public, the deletion is mechanical:
-
-- `SEPARATOR`, `INDEX_WIDTH` -> `ID_SEPARATOR`, `ID_INDEX_WIDTH`.
-- `parse()` -> `parse_sequence_id()`. Its only caller in this package is
-  `benchmarks.Split.verify_ids()`, which is itself only called from a test.
-- `prefix()`, `compose()`, `id_range()`, `assert_id_safe()` have no caller. Names
-  are minted by the freeze, which does its own colon assertion.
-- `ids_sha256()` and `_DIGEST_ROW_SEPARATOR` move into the one test that uses them.
-  Computed there over the package's `sequence_ids()`, the check stops being a
-  self-check and becomes a package-against-pin conformance check, which is what it
-  was always standing in for.
-- `SequenceId` and `from_qc_query_name()` have no caller yet. They come back with
-  step 4.3 if the QC panel needs the `seq_<index>_<split>` join -- and they come
-  back *here* rather than being asked for, because the package has no QC-query form
-  and that join is the leaderboard's concern, not a fact about the data.
-
-What does not move is the reason any of this can run offline: `id_prefix`, `n_rows`
-and `ids_sha256` come from `data/frozen_splits.csv`, so ID checking needs the
-package *installed*, never the corpus *downloaded*.
-
-The values themselves are part of the contract either way: a change to any of them
-is a change to `CONTRACT.md` section 3, not an implementation detail.
-`tests/test_ids.py` asserts they still agree with the pinned corpus.
+`split_hash`
+    Over the split's sequence columns in row order. Proves the rows behind the IDs
+    are the frozen rows. IDs are positional, so a re-split that keeps the row count
+    keeps every ID; only this digest changes.
 """
 
 from __future__ import annotations
 
 import hashlib
 import re
-from typing import Iterator, NamedTuple
+from typing import Iterable, Iterator, NamedTuple, Sequence
 
 # The ID is parsed by splitting on this, so no collection or dataset name may
 # contain it. None does, across all 147 audited entries including the excluded
@@ -258,10 +226,29 @@ def ids_sha256(
 
     Lets the leaderboard prove it regenerated the same IDs the corpus froze,
     against 234 recorded digests rather than 6.67 M strings. Byte-for-byte the
-    computation `freeze_split_ids.ids_digest()` performs, and the test asserts the
-    results still match for all 234 splits.
+    computation `freeze_split_ids.ids_digest()` performs.
     """
     digest = hashlib.sha256()
     for identifier in id_range(collection, dataset_name, split, n_rows, major_version):
         digest.update(f"{identifier}{_DIGEST_ROW_SEPARATOR}".encode())
+    return digest.hexdigest()
+
+
+# Separates the sequence columns of one row in `split_hash`. Like the row
+# separator, a control byte that cannot occur in a sequence.
+_FIELD_SEPARATOR = "\x1f"
+
+
+def split_hash(rows: Iterable[Sequence[object]]) -> str:
+    """SHA-256 over a split's sequence columns, in row order.
+
+    `rows` yields one tuple of sequence-column values per row, in the column order
+    the dataset declares as `seq_col`. The computation the corpus freeze and
+    `genomic-benchmarks-data` use, so the result compares to the `split_hash`
+    column of `data/frozen_splits.csv`.
+    """
+    digest = hashlib.sha256()
+    for row in rows:
+        joined = _FIELD_SEPARATOR.join(str(value) for value in row)
+        digest.update(f"{joined}{_DIGEST_ROW_SEPARATOR}".encode("utf-8"))
     return digest.hexdigest()

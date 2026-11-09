@@ -3,8 +3,7 @@
 Two kinds of test here. Most are ordinary: a metric with a known value, a skip
 rule, a NaN that has to survive as `null`. The ones that matter more are about the
 bootstrap, because an interval is only comparable to another interval if both were
-drawn the same way, and the thing that makes these comparable to the ones
-`qc_baseline` published is the order in which the generator is consumed.
+drawn the same way, which includes the order in which the generator is consumed.
 """
 
 from __future__ import annotations
@@ -88,18 +87,18 @@ def test_a_correlation_needs_three_points_and_a_spread():
 
 def test_compute_declines_the_calibration_sensitive_secondaries_on_a_logit():
     values, skipped = metrics.compute(
-        "binary_classification", LABELS, SEPARABLE, score_scale="unbounded"
+        "binary_classification", LABELS, SEPARABLE, score_scale="unbounded", public="auprc"
     )
-    assert set(values) == {"auprc"}
+    assert set(values) == {"auroc"}
     assert set(skipped) == {"accuracy", "balanced_accuracy", "f1", "mcc", "brier"}
     assert all("calibrated probability" in reason for reason in skipped.values())
 
 
 def test_compute_computes_everything_on_a_declared_probability():
     values, skipped = metrics.compute(
-        "binary_classification", LABELS, SEPARABLE, score_scale="probability"
+        "binary_classification", LABELS, SEPARABLE, score_scale="probability", public="auprc"
     )
-    assert set(values) == {"auprc", "accuracy", "balanced_accuracy", "f1", "mcc", "brier"}
+    assert set(values) == {"auroc", "accuracy", "balanced_accuracy", "f1", "mcc", "brier"}
     assert skipped == {}
 
 
@@ -107,7 +106,7 @@ def test_regression_has_nothing_to_decline():
     """Pearson, R^2, MSE and MAE are all meaningful on an unbounded prediction."""
     targets = np.arange(10.0)
     values, skipped = metrics.compute(
-        "regression", targets, targets * 3 - 7, score_scale="unbounded"
+        "regression", targets, targets * 3 - 7, score_scale="unbounded", public="spearman"
     )
     assert set(values) == {"pearson", "r2", "mse", "mae"}
     assert skipped == {}
@@ -115,16 +114,14 @@ def test_regression_has_nothing_to_decline():
 
 def test_the_public_metric_is_not_repeated_in_the_secondaries():
     """One number per row, so the two fields cannot disagree."""
-    for task, truth, predictions in (
-        ("binary_classification", LABELS, SEPARABLE),
-        ("regression", np.arange(10.0), np.arange(10.0)),
+    for task, public, truth, predictions in (
+        ("binary_classification", "auprc", LABELS, SEPARABLE),
+        ("binary_classification", "auroc", LABELS, SEPARABLE),
+        ("regression", "spearman", np.arange(10.0), np.arange(10.0)),
     ):
         values, skipped = metrics.compute(
-            task, truth, predictions, score_scale="probability"
+            task, truth, predictions, score_scale="probability", public=public
         )
-        from gb_leaderboard import benchmarks
-
-        public = benchmarks.PUBLIC_METRIC[task]
         assert public not in values
         assert public not in skipped
 
@@ -135,11 +132,10 @@ def test_the_public_metric_is_not_repeated_in_the_secondaries():
 
 
 def reference_stratified_draws(labels, draws, seed):
-    """`qc_baseline/bin/metrics.py:bootstrap_auroc`, transcribed.
+    """The draw order the published intervals use, written out longhand.
 
-    Written out here rather than imported — that module lives in a private
-    curation repository — so that the property under test is visible: the
-    generator is consumed one draw at a time, positives then negatives.
+    So that the property under test is visible: the generator is consumed one
+    draw at a time, positives then negatives.
     """
     rng = np.random.default_rng(seed)
     positives = np.flatnonzero(labels == 1)
@@ -158,15 +154,12 @@ def reference_stratified_draws(labels, draws, seed):
 
 
 def test_draw_indices_consumes_the_generator_in_the_published_order():
-    """The property that makes these intervals the *same* intervals.
+    """The property that keeps a recomputed interval the *same* interval.
 
     A vectorised `rng.choice(positives, (draws, size))` is statistically
     equivalent and numerically different, and the difference is visible in the
-    second decimal of a published interval. On
-    `GUE_v2:transcription_factor_prediction_mouse_2` test, the order asserted here
-    reproduces `baseline_results.csv`'s `auroc_lo` 0.8277782941701368 and
-    `auroc_hi` 0.9011377156454492 exactly; the vectorised form gives 0.8246 and
-    0.9015. This test is what stops that being refactored away.
+    second decimal of a published interval. This test is what stops the order
+    being refactored away.
     """
     labels = np.array([1] * 30 + [0] * 70)
     # Stacked here and nowhere in the scorer: this test wants random access to
@@ -219,7 +212,7 @@ def test_a_single_class_split_compares_as_nothing_rather_than_as_zero():
     inconclusive.
     """
     result = metrics.paired_bootstrap(
-        "binary_classification", np.ones(8), SEPARABLE, REVERSED, draws=50
+        "binary_classification", np.ones(8), SEPARABLE, REVERSED, metric="auroc", draws=50
     )
     assert result["difference"] is None
     assert result["low"] is None and result["high"] is None
@@ -228,28 +221,31 @@ def test_a_single_class_split_compares_as_nothing_rather_than_as_zero():
 
 def test_a_single_class_split_yields_no_draws_and_a_nan_interval():
     interval = metrics.bootstrap(
-        "binary_classification", np.ones(8), SEPARABLE, draws=50
+        "binary_classification", np.ones(8), SEPARABLE, metric="auroc", draws=50
     )
     assert interval.as_dict()["low"] is None
     assert interval.as_dict()["high"] is None
 
 
 def test_the_interval_is_labelled_for_what_it_is():
-    interval = metrics.bootstrap("binary_classification", LABELS, SEPARABLE, draws=50)
+    interval = metrics.bootstrap("binary_classification", LABELS, SEPARABLE, metric="auroc", draws=50)
     assert interval.label == "95% CI (test resampling)"
     assert interval.kind == "stratified by class"
-    assert metrics.bootstrap("regression", np.arange(20.0), np.arange(20.0), draws=50).kind == "rows"
+    regression = metrics.bootstrap(
+        "regression", np.arange(20.0), np.arange(20.0), metric="spearman", draws=50
+    )
+    assert regression.kind == "rows"
 
 
 def test_the_interval_is_deterministic():
-    first = metrics.bootstrap("binary_classification", LABELS, SEPARABLE, draws=100)
-    second = metrics.bootstrap("binary_classification", LABELS, SEPARABLE, draws=100)
+    first = metrics.bootstrap("binary_classification", LABELS, SEPARABLE, metric="auroc", draws=100)
+    second = metrics.bootstrap("binary_classification", LABELS, SEPARABLE, metric="auroc", draws=100)
     assert first.as_dict() == second.as_dict()
 
 
 def test_a_different_seed_moves_the_interval_and_is_recorded():
     other = metrics.bootstrap(
-        "binary_classification", LABELS, SEPARABLE, draws=100, seed=7
+        "binary_classification", LABELS, SEPARABLE, metric="auroc", draws=100, seed=7
     )
     assert other.seed == 7
 
@@ -259,7 +255,7 @@ def test_the_interval_brackets_the_point_estimate():
     labels = np.array([0] * 200 + [1] * 200)
     scores = np.concatenate([rng.normal(0, 1, 200), rng.normal(1, 1, 200)])
     point = metrics.auroc(labels, scores)
-    interval = metrics.bootstrap("binary_classification", labels, scores, draws=400)
+    interval = metrics.bootstrap("binary_classification", labels, scores, metric="auroc", draws=400)
     assert interval.low < point < interval.high
 
 
@@ -270,7 +266,7 @@ def test_several_runs_are_resampled_together():
     runs = [
         np.concatenate([rng.normal(0, 1, 100), rng.normal(1, 1, 100)]) for _ in range(3)
     ]
-    interval = metrics.bootstrap("binary_classification", labels, runs, draws=200)
+    interval = metrics.bootstrap("binary_classification", labels, runs, metric="auroc", draws=200)
     mean_point = float(np.mean([metrics.auroc(labels, run) for run in runs]))
     assert interval.low < mean_point < interval.high
 
@@ -292,7 +288,7 @@ def test_seed_std_skips_a_run_whose_metric_was_nan():
 
 def test_a_method_compared_with_itself_has_a_zero_difference():
     result = metrics.paired_bootstrap(
-        "binary_classification", LABELS, SEPARABLE, SEPARABLE, draws=200
+        "binary_classification", LABELS, SEPARABLE, SEPARABLE, metric="auroc", draws=200
     )
     assert result["difference"] == 0.0
     assert result["low"] == 0.0 and result["high"] == 0.0
@@ -313,12 +309,12 @@ def test_a_real_difference_is_detected_where_marginal_intervals_overlap():
     shared = np.concatenate([rng.normal(0, 1, 300), rng.normal(0.9, 1, 300)])
     better = shared + np.where(labels == 1, 0.12, -0.12)
 
-    a = metrics.bootstrap("binary_classification", labels, better, draws=400)
-    b = metrics.bootstrap("binary_classification", labels, shared, draws=400)
+    a = metrics.bootstrap("binary_classification", labels, better, metric="auroc", draws=400)
+    b = metrics.bootstrap("binary_classification", labels, shared, metric="auroc", draws=400)
     assert a.low < b.high, "the marginal intervals should overlap for this to be a test"
 
     paired = metrics.paired_bootstrap(
-        "binary_classification", labels, better, shared, draws=400
+        "binary_classification", labels, better, shared, metric="auroc", draws=400
     )
     assert paired["difference"] > 0
     assert paired["low"] > 0
@@ -331,8 +327,8 @@ def test_the_paired_difference_is_antisymmetric():
     labels = np.array([0] * 100 + [1] * 100)
     a = np.concatenate([rng.normal(0, 1, 100), rng.normal(1, 1, 100)])
     b = np.concatenate([rng.normal(0, 1, 100), rng.normal(0.5, 1, 100)])
-    forward = metrics.paired_bootstrap("binary_classification", labels, a, b, draws=200)
-    backward = metrics.paired_bootstrap("binary_classification", labels, b, a, draws=200)
+    forward = metrics.paired_bootstrap("binary_classification", labels, a, b, metric="auroc", draws=200)
+    backward = metrics.paired_bootstrap("binary_classification", labels, b, a, metric="auroc", draws=200)
     assert forward["difference"] == pytest.approx(-backward["difference"])
     assert forward["low"] == pytest.approx(-backward["high"])
     assert forward["p_two_sided"] == pytest.approx(backward["p_two_sided"])
@@ -343,7 +339,7 @@ def test_a_paired_comparison_works_on_regression_too():
     targets = rng.normal(0, 1, 400)
     good = targets + rng.normal(0, 0.3, 400)
     poor = targets + rng.normal(0, 3.0, 400)
-    result = metrics.paired_bootstrap("regression", targets, good, poor, draws=300)
+    result = metrics.paired_bootstrap("regression", targets, good, poor, metric="spearman", draws=300)
     assert result["difference"] > 0
     assert result["crosses_zero"] is False
     assert result["kind"] == "paired, rows"

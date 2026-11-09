@@ -1,21 +1,22 @@
-"""Reading a prediction file.
+"""Reading a prediction file, and dividing it among the Core Set scoring splits.
 
-`id,prediction` CSV, gzipped, one file per run. The column is `prediction` rather
-than `score` because it carries a class score or a continuous value depending on
-the task; for classification it is the score for the benchmark's `positive_label`.
+`id,prediction` CSV, gzipped, one file per run. Each file covers the whole Core
+Set: one row per ID of every scoring split. Sequence IDs are globally unique and
+carry their collection, dataset, version and split, so the rows divide among the
+splits by ID prefix with no other column needed.
 
-Two rules the existing prediction files argue for, and both are implemented here
-rather than left to the caller:
+The column is `prediction` rather than `score` because it carries a class score or
+a continuous value depending on the task; for classification it is the score for
+the benchmark's `positive_label`.
 
-**Extra columns are ignored, not rejected.** Both baseline pipelines in
-`GenBench2_paper` write `collection,dataset,split,seq_index,label,score,...`. A
-contributor should be able to submit a richer file without stripping it, so only a
-missing `id` or `prediction` is a failure.
+Two rules:
 
-**A prediction is not necessarily a probability.** The CNN in `model_experiment`
-writes logits — one file's first rows are `-3.75` and `1.66` — so nothing here
-requires [0, 1]. `score_scale` on the submission is what decides which metrics may
-be computed; the file itself is checked only for being numeric and finite.
+**Extra columns are ignored, not rejected.** Only a missing `id` or `prediction`
+is a failure, so a contributor can submit a richer file without stripping it.
+
+**A prediction is not necessarily a probability.** Nothing here requires [0, 1];
+`score_scale` on the submission decides which metrics may be computed, and the
+file is checked only for being numeric and finite.
 """
 
 from __future__ import annotations
@@ -26,7 +27,9 @@ import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Sequence
 
+from . import benchmarks
 from .errors import Problem
 
 ID_COLUMN = "id"
@@ -37,29 +40,14 @@ PREDICTION_COLUMN = "prediction"
 # `final.csv.gz` and `final_v2.csv.gz` has no defined order to be parallel to.
 RUN_FILE = re.compile(r"^run_(\d+)\.csv\.gz$")
 
-# The comparison is on the major version only — exactly the part that, when it
-# changes, invalidates existing results (CONTRACT.md section 3).
-_MAJOR = re.compile(r"^(v\d+)")
-
-
-def major_version(version: str) -> str:
-    """`v1.2` -> `v1`. Raises on anything that is not a `v` number."""
-    match = _MAJOR.match(str(version))
-    if match is None:
-        raise ValueError(
-            f"version {version!r} does not start with a major version like `v1`"
-        )
-    return match.group(1)
-
-
 @dataclass
 class PredictionFile:
     """One run's predictions, read into memory and keyed by ID.
 
-    Held as a dict rather than streamed because the ID set has to be compared for
-    equality and every prediction has to be looked up by ID at scoring time. The
-    largest scoring split in the corpus is `AGO2_eCLIP_Manakov2022` test at 324,171
-    rows, so this is tens of megabytes at worst.
+    Held as a dict rather than streamed because each ID set has to be compared for
+    equality and every prediction has to be looked up by ID at scoring time. A
+    whole-Core-Set file is about 357,000 rows, so this is tens of megabytes.
+    `split_by_target()` divides one into a `PredictionFile` per scoring split.
     """
 
     path: Path
@@ -211,85 +199,118 @@ def read(path: Path, run: int) -> tuple[PredictionFile | None, list[Problem]]:
     return PredictionFile(path=path, run=run, values=values, columns=columns), problems
 
 
-def check_id_set(
+def split_by_target(
     file: PredictionFile,
-    expected_prefix: str,
-    n_rows: int,
-    expected: set[str],
-) -> list[Problem]:
-    """Whether the file's IDs are exactly the scoring split's ID set.
+    targets: Sequence[tuple[benchmarks.Benchmark, benchmarks.Split]],
+) -> tuple[dict[tuple[str, str], PredictionFile], list[Problem]]:
+    """Divide one run file among the scoring splits, checking each ID set exactly.
 
-    The prefix check runs first and on its own. A file submitted against the wrong
-    benchmark, or against a superseded major version, differs from the expected set
-    in every single row, and reporting that as `3,680 missing, 3,680 unexpected` is
-    technically true and useless. Both are plain string comparisons against
-    `<collection>:<dataset>:<version>:<split>:`, so neither needs the dataset.
+    Returns a `PredictionFile` per `(benchmark_id, split)` that the file has rows
+    for, and every problem. Rows are grouped by ID prefix first, so a block of rows
+    for a split that is not scored -- a train split, a stale major version, a
+    benchmark outside the Core Set -- is one problem naming what is wrong with the
+    prefix, not thousands of unexpected IDs.
     """
     where = f"predictions/{file.name}"
-    found = set(file.values)
-    if not found:
-        return [Problem(where, "holds no rows")]
+    if not file.values:
+        return {}, [Problem(where, "holds no rows")]
 
-    mismatched = {
-        identifier.rsplit(":", 1)[0] + ":"
-        for identifier in found
-        if not identifier.startswith(expected_prefix)
-    }
-    if len(mismatched) == 1 and len(mismatched) == len(
-        {identifier.rsplit(":", 1)[0] + ":" for identifier in found}
-    ):
-        # Every row disagrees, and they all disagree the same way: this is one
-        # file for one other benchmark or version, not a corrupted ID set.
-        (actual,) = mismatched
-        return [
-            Problem(
-                where,
-                f"every id begins {actual!r}, but this submission declares a "
-                f"benchmark and split whose ids begin {expected_prefix!r}. "
-                f"{_prefix_diagnosis(actual, expected_prefix)}",
-            )
-        ]
+    by_prefix: dict[str, dict[str, float]] = {}
+    for identifier, value in file.values.items():
+        by_prefix.setdefault(_prefix_of(identifier), {})[identifier] = value
 
+    wanted = {split.id_prefix: (benchmark, split) for benchmark, split in targets}
     problems: list[Problem] = []
-    if len(found) != n_rows or found != expected:
-        unexpected = sorted(found - expected)
-        absent = sorted(expected - found)
-        detail = []
-        if absent:
-            detail.append(f"{len(absent)} missing, {_examples(absent)}")
-        if unexpected:
-            detail.append(f"{len(unexpected)} not in the split, {_examples(unexpected)}")
+
+    for prefix in sorted(set(by_prefix) - set(wanted)):
+        count = len(by_prefix[prefix])
         problems.append(
             Problem(
                 where,
-                f"holds {len(found)} of the split's {n_rows} ids: " + "; ".join(detail),
+                f"{count:,} id(s) begin {prefix!r}, which is not a Core Set "
+                f"scoring split. {_prefix_diagnosis(prefix, targets)}",
             )
         )
-    return problems
 
-
-def _prefix_diagnosis(actual: str, expected: str) -> str:
-    """Say which of the four fields disagrees, when exactly one does."""
-    actual_parts = actual.split(":")
-    expected_parts = expected.split(":")
-    if len(actual_parts) != len(expected_parts):
-        return "The ids are not in <collection>:<dataset>:<version>:<split>:<index> form."
-    names = ("collection", "dataset", "dataset_version", "scoring_split")
-    differing = [
-        (name, mine, theirs)
-        for name, mine, theirs in zip(names, actual_parts, expected_parts)
-        if mine != theirs
-    ]
-    if len(differing) == 1:
-        name, mine, theirs = differing[0]
-        if name == "dataset_version":
-            return (
-                f"The file is for {mine}, the submission declares {theirs}. A major "
-                f"version bump regenerates every id from zero, so a {mine} file "
-                f"cannot be scored against {theirs} even where the row counts match."
+    found: dict[tuple[str, str], PredictionFile] = {}
+    for prefix, (benchmark, split) in wanted.items():
+        label = f"{benchmark.benchmark_id} [{split.split}]"
+        values = by_prefix.get(prefix, {})
+        if not values:
+            problems.append(
+                Problem(
+                    where,
+                    f"has no predictions for {label}; every run file covers every "
+                    f"Core Set scoring split, here {split.n_rows:,} ids beginning "
+                    f"{prefix!r}.",
+                )
             )
-        return f"The {name} is {mine!r} in the file and {theirs!r} in the submission."
-    return "More than one field disagrees; the file is for a different benchmark."
+            continue
+        expected = split.id_set()
+        if len(values) != split.n_rows or values.keys() != expected:
+            unexpected = sorted(values.keys() - expected)
+            absent = sorted(expected - values.keys())
+            detail = []
+            if absent:
+                detail.append(f"{len(absent):,} missing, {_examples(absent)}")
+            if unexpected:
+                detail.append(
+                    f"{len(unexpected):,} not in the split, {_examples(unexpected)}"
+                )
+            problems.append(
+                Problem(
+                    where,
+                    f"holds {len(values):,} of {label}'s {split.n_rows:,} ids: "
+                    + "; ".join(detail),
+                )
+            )
+            continue
+        found[(benchmark.benchmark_id, split.split)] = PredictionFile(
+            path=file.path, run=file.run, values=values, columns=file.columns
+        )
+    return found, problems
+
+
+def _prefix_of(identifier: str) -> str:
+    """`GUE_v2:x:v1:test:0000142` -> `GUE_v2:x:v1:test:`."""
+    return identifier.rsplit(":", 1)[0] + ":"
+
+
+def _prefix_diagnosis(
+    prefix: str, targets: Sequence[tuple[benchmarks.Benchmark, benchmarks.Split]]
+) -> str:
+    """Say what is wrong with a prefix that matches no scoring split."""
+    parts = prefix[:-1].split(":")
+    if len(parts) != 4:
+        return "The ids are not in <collection>:<dataset>:<version>:<split>:<index> form."
+    collection, dataset_name, version, split_name = parts
+    benchmark_id = f"{collection}:{dataset_name}"
+
+    same_benchmark = [
+        split for benchmark, split in targets if benchmark.benchmark_id == benchmark_id
+    ]
+    if not same_benchmark:
+        try:
+            benchmarks.get(benchmark_id)
+        except KeyError:
+            return f"{benchmark_id} is not a benchmark in the corpus."
+        return f"{benchmark_id} is in the corpus but not in the Core Set, so it is not scored."
+
+    scored_names = [split.split for split in same_benchmark]
+    if split_name not in scored_names:
+        return (
+            f"{benchmark_id} is scored on {', '.join(f'`{name}`' for name in scored_names)}, "
+            f"not on `{split_name}`."
+        )
+    frozen = next(split for split in same_benchmark if split.split == split_name)
+    if version != frozen.major_version:
+        return (
+            f"The ids are for {version}; this split is frozen at "
+            f"{frozen.major_version}. A major version bump regenerates every id "
+            f"from zero, so a {version} file cannot be scored against "
+            f"{frozen.major_version} even where the row counts match."
+        )
+    return "The prefix differs from the scoring split's in a way this check does not name."
 
 
 def _examples(items, limit: int = 3) -> str:

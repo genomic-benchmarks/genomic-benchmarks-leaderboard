@@ -1,30 +1,22 @@
-"""`gb-leaderboard validate` — step 2.4.
+"""`gb-leaderboard validate`: what a submission has to survive before it is scored.
 
-What a submission has to survive before anything is scored:
+A submission is one method evaluated on the whole Core Set. The checks:
 
-1. The directory is named `<YYYY-MM-DD>-<method-slug>`, because the date is
-   published as a column and the repository is where it is recorded.
+1. The directory is named `<YYYY-MM-DD>-<method-slug>`; the date is published.
 2. `submission.yaml` parses and passes `schemas/submission.schema.json`.
-3. `benchmark_id` is a Core Set benchmark and `scoring_split` is one it scores —
-   resolved through `gb_leaderboard.benchmarks`, not through a list written down
-   twice. One of the other 83 included datasets is named as such rather than as
-   unknown, because "not scored" and "not a benchmark" are different answers.
-4. `dataset_version` matches the version the corpus is frozen at, on the major.
-5. `predictions/` holds at least one `run_<n>.csv.gz`, numbered contiguously, and
-   `runs` agrees with how many there are.
-6. Every file has an `id` and a `prediction` column, every prediction is numeric
+3. `predictions/` holds `run_0.csv.gz` .. `run_<n-1>.csv.gz`, and `runs` (and
+   `seeds`, when given) agree with how many there are.
+4. Every file has an `id` and a `prediction` column, every prediction is numeric
    and finite, and no ID repeats.
-7. **The IDs are exactly the scoring split's ID set**, no extras and none missing.
+5. **Every file's IDs are exactly the union of the Core Set scoring splits' ID
+   sets**: each split covered completely, nothing else present.
 
-Nothing here downloads anything. Step 7 is the check that would seem to need the
-corpus and does not: the pinned snapshot carries `n_rows` and `id_prefix` per
-split, the ID scheme is positional, so the whole set regenerates from 234 rows of
-CSV and `ids_sha256` proves the regeneration. The two failures that matter most —
-wrong benchmark, stale version — are prefix comparisons and are reported as such
-rather than as thousands of missing rows.
+Nothing here downloads anything. The ID sets regenerate from the pinned row
+counts, and a file for the wrong split or a stale major version is diagnosed from
+its ID prefix rather than reported as thousands of unexpected rows.
 
-Every problem the validator can find is collected before it gives up. A
-contributor should learn about four mistakes in one round trip.
+Every problem is collected before the validator gives up, so a contributor learns
+about all of their mistakes in one round trip.
 """
 
 from __future__ import annotations
@@ -110,15 +102,9 @@ def schema() -> dict:
 
 
 @dataclass
-class ValidatedSubmission:
-    """A submission that passed, and everything the scorer needs from it.
+class Entry:
+    """One scoring split of a validated submission: its predictions, one per run."""
 
-    The scorer takes this rather than a path, so that scoring an unvalidated
-    submission is not expressible.
-    """
-
-    path: Path
-    document: dict
     benchmark: benchmarks.Benchmark
     split: benchmarks.Split
     runs: list[predictions.PredictionFile] = field(default_factory=list)
@@ -132,6 +118,24 @@ class ValidatedSubmission:
         return self.split.split
 
     @property
+    def key(self) -> tuple[str, str]:
+        return (self.benchmark_id, self.scoring_split)
+
+
+@dataclass
+class ValidatedSubmission:
+    """A submission that passed, and everything the scorer needs from it.
+
+    The scorer takes this rather than a path, so that scoring an unvalidated
+    submission is not expressible. `entries` holds one `Entry` per Core Set
+    scoring split, in table order.
+    """
+
+    path: Path
+    document: dict
+    entries: list[Entry] = field(default_factory=list)
+
+    @property
     def score_scale(self) -> str:
         return self.document["score_scale"]
 
@@ -140,24 +144,29 @@ class ValidatedSubmission:
         return self.document.get("seeds")
 
     @property
+    def n_runs(self) -> int:
+        return self.document["runs"]
+
+    @property
+    def n_ids(self) -> int:
+        """IDs per run file, across every scoring split."""
+        return sum(entry.split.n_rows for entry in self.entries)
+
+    @property
     def directory(self) -> str:
         """The submission directory's own name, which is its published identity."""
         return self.path.name
 
     @property
     def submitted(self) -> str:
-        """The submission date, `YYYY-MM-DD`, off the directory name.
-
-        Safe to read unchecked because `check()` refuses a directory the pattern
-        does not match, so a `ValidatedSubmission` cannot exist without one.
-        """
+        """The submission date, `YYYY-MM-DD`, off the directory name."""
         match = DIRECTORY_NAME.match(self.path.name)
         assert match is not None, self.path.name
         return match.group(1)
 
     @property
     def slug(self) -> str:
-        """The method slug off the directory name. See `submitted`."""
+        """The method slug off the directory name."""
         match = DIRECTORY_NAME.match(self.path.name)
         assert match is not None, self.path.name
         return match.group(2)
@@ -166,8 +175,8 @@ class ValidatedSubmission:
 def check(path: str | Path) -> tuple[ValidatedSubmission | None, list[Problem]]:
     """Validate a submission directory. Never raises for a bad submission.
 
-    Returns what could be resolved and every problem found. `load()` is the
-    raising wrapper; the CLI uses this one so it can print all of them.
+    Returns the validated submission, or `None`, and every problem found.
+    `load()` is the raising wrapper.
     """
     directory = Path(path)
     problems: list[Problem] = []
@@ -184,13 +193,6 @@ def check(path: str | Path) -> tuple[ValidatedSubmission | None, list[Problem]]:
 
     problems += _check_schema(document)
 
-    benchmark, split, resolve_problems = _resolve(document)
-    problems += resolve_problems
-    if benchmark is None or split is None:
-        return None, problems
-
-    problems += _check_dataset_version(document, split)
-
     found, file_problems = predictions.run_files(directory / PREDICTIONS_DIR)
     problems += file_problems
 
@@ -198,7 +200,7 @@ def check(path: str | Path) -> tuple[ValidatedSubmission | None, list[Problem]]:
     if isinstance(declared, int) and found and declared != len(found):
         problems.append(
             Problem(
-                "submission.yaml",
+                SUBMISSION_FILE,
                 f"declares runs: {declared} but predictions/ holds {len(found)} "
                 f"file(s). The count is published as a column, so it is checked "
                 f"rather than trusted.",
@@ -209,32 +211,27 @@ def check(path: str | Path) -> tuple[ValidatedSubmission | None, list[Problem]]:
     if isinstance(seeds, list) and found and len(seeds) != len(found):
         problems.append(
             Problem(
-                "submission.yaml",
+                SUBMISSION_FILE,
                 f"lists {len(seeds)} seed(s) for {len(found)} run file(s). Seeds "
                 f"are recorded against run order, so a partial list has no "
                 f"defined meaning.",
             )
         )
 
-    expected = split.id_set()
-    runs: list[predictions.PredictionFile] = []
+    targets = benchmarks.scoring_targets()
+    entries = [Entry(benchmark=benchmark, split=split) for benchmark, split in targets]
+    by_key = {entry.key: entry for entry in entries}
     for run, file_path in found:
         prediction_file, read_problems = predictions.read(file_path, run)
         problems += read_problems
         if prediction_file is None:
             continue
-        problems += predictions.check_id_set(
-            prediction_file, split.id_prefix, split.n_rows, expected
-        )
-        runs.append(prediction_file)
+        divided, split_problems = predictions.split_by_target(prediction_file, targets)
+        problems += split_problems
+        for key, part in divided.items():
+            by_key[key].runs.append(part)
 
-    validated = ValidatedSubmission(
-        path=directory,
-        document=document,
-        benchmark=benchmark,
-        split=split,
-        runs=runs,
-    )
+    validated = ValidatedSubmission(path=directory, document=document, entries=entries)
     return (None if problems else validated), problems
 
 
@@ -315,75 +312,6 @@ def _check_schema(document: dict) -> list[Problem]:
             where = f"{SUBMISSION_FILE}:{'.'.join(str(part) for part in error.path)}"
         problems.append(Problem(where, error.message))
     return problems
-
-
-def _resolve(
-    document: dict,
-) -> tuple[benchmarks.Benchmark | None, benchmarks.Split | None, list[Problem]]:
-    benchmark_id = document.get("benchmark_id")
-    if not isinstance(benchmark_id, str) or not benchmark_id:
-        return None, None, []  # the schema already said so
-    try:
-        benchmark = benchmarks.get(benchmark_id)
-    except KeyError as error:
-        return None, None, [
-            Problem("submission.yaml:benchmark_id", str(error.args[0]))
-        ]
-
-    if benchmark.task not in benchmarks.IN_SCOPE_TASKS:
-        return None, None, [
-            Problem(
-                "submission.yaml:benchmark_id",
-                f"{benchmark_id} is {benchmark.task}, which is out of scope for v1 "
-                f"(CONTRACT.md section 1: binary classification and regression only)",
-            )
-        ]
-
-    # Checked here, on the pull request, rather than at merge. A row scored for a
-    # benchmark with no table would be computed and then never rendered, and a
-    # contributor should not find that out from a silence. CONTRACT.md section 7:
-    # a benchmark with no table in RESULTS.md is not one you can submit to.
-    if benchmark_id not in benchmarks.launch_set():
-        return None, None, [
-            Problem(
-                "submission.yaml:benchmark_id",
-                f"{benchmark_id} is one of the 93 included datasets but is not in "
-                f"the Core Set, so it has no table and accepts no submissions "
-                f"(CONTRACT.md section 7). The scored set is "
-                f"{', '.join(benchmarks.launch_set())}. It is a pin of the "
-                f"audit's selection, so it widens by regenerating "
-                f"data/core_set.csv rather than by an exception here.",
-            )
-        ]
-
-    try:
-        split = benchmark.scoring_split(document.get("scoring_split"))
-    except ValueError as error:
-        return benchmark, None, [
-            Problem("submission.yaml:scoring_split", str(error))
-        ]
-    return benchmark, split, []
-
-
-def _check_dataset_version(document: dict, split: benchmarks.Split) -> list[Problem]:
-    declared = document.get("dataset_version")
-    if not isinstance(declared, str):
-        return []
-    try:
-        declared_major = predictions.major_version(declared)
-    except ValueError as error:
-        return [Problem("submission.yaml:dataset_version", str(error))]
-    if declared_major != split.major_version:
-        return [
-            Problem(
-                "submission.yaml:dataset_version",
-                f"declares {declared} but this split is frozen at "
-                f"{split.major_version}. A major bump regenerates every id from "
-                f"zero and archives results computed on the previous version, so "
-                f"the two cannot be scored against each other.",
-            )
-        ]
-    return []
 
 
 def report(problems: list[Problem]) -> str:

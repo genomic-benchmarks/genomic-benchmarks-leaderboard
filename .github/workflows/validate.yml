@@ -70,12 +70,23 @@ jobs:
       # the report has to be uploaded and commented whether or not it says ok,
       # since a contributor whose submission does not validate is the one who
       # most needs to read it. The job is failed deliberately in the last step.
+      # The base branch's published rows decide whether a removed or edited
+      # submission was published; the pull request's own copy could have been
+      # edited to match.
+      - name: What the base branch has published
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git show "$BASE:results/results.json" > "$RUNNER_TEMP/published.json" \
+            || echo '{"results": []}' > "$RUNNER_TEMP/published.json"
+
       - id: validate
         name: gb-leaderboard validate
         continue-on-error: true
         run: |
           python scripts/validate_submissions.py \
             --changed "$RUNNER_TEMP/changed.txt" \
+            --published "$RUNNER_TEMP/published.json" \
             --report "$RUNNER_TEMP/report.md"
 
       - name: The report, in the job summary

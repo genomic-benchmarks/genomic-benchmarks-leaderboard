@@ -1,14 +1,15 @@
 """`gb-leaderboard render` — what the published tables say, and what they refuse to.
 
-Every number here comes from the committed snapshot and the pins, which is the
-point: the tests assert the *shape* of a claim rather than its value, so re-running
-the audit changes a published sentence rather than failing the suite. The two
-exceptions are the two facts about the corpus this repository's own structure rests
-on — eleven tables across ten benchmarks, and a `Pass` never reading as clean.
+The QC results here are synthetic panels, so the suite renders offline; the
+published ones are fetched from Zenodo, and `tests/test_contract.py` is where the
+committed `RESULTS.md` is checked against them. The tests assert the *shape* of a
+claim rather than its value, apart from the two facts about the corpus this
+repository's own structure rests on — one table per scoring split, so ten tables
+across nine benchmarks, and a `Pass` never reading as clean.
 
-`test_qc.py` covers the snapshot reader. What is covered here is the join to it: a
-probe AUROC never attributed to rows it was not measured on, a leakage percentage
-never attributed to a split it is not about, and no typed number anywhere.
+`test_qc.py` covers the QC reader. What is covered here is the join to it: a probe
+AUROC never attributed to rows it was not measured on, and no typed number
+anywhere.
 """
 
 from __future__ import annotations
@@ -30,13 +31,13 @@ def empty() -> dict:
 def an_entry(**overrides) -> dict:
     """A published row, in the shape `build` writes."""
     row = {
-        "benchmark_id": "GUE_v2:transcription_factor_prediction_mouse_2",
+        "benchmark_id": "GUE_v2:transcription_factor_prediction_mouse_4",
         "scoring_split": "test",
         "method_name": "3-mer logistic regression",
         "submission": "2026-09-02-kmer-logreg",
         "submitted": "2026-09-02",
         "submission_type": "community",
-        "public_metric": "auroc",
+        "public_metric": "auprc",
         "public_value": 0.8123,
         "confidence_interval": {
             "label": metrics.CI_LABEL,
@@ -46,45 +47,56 @@ def an_entry(**overrides) -> dict:
             "draws": 2000,
         },
         "runs": 1,
+        "secondary": {"auroc": 0.7911, "accuracy": 0.7},
         "truth_source": "package",
     }
     row.update(overrides)
     return row
 
 
+PROBE = "Per position nucleotide content"
+RECORD = "12345"
+
+
 def a_panel(**overrides) -> qc.Panel:
     """A panel with every field set, so a test can move exactly one."""
     fields = {
-        "collection": "C",
-        "dataset_name": "one",
-        "overall_verdict": "Warning",
-        "worst_class_flag": "Warning",
-        "checks": tuple(
-            qc.Check(name=name, flag="Pass") for name in qc.CLASS_CHECKS
-        )
-        + (qc.Check(name=qc.LEAKAGE_SCAN, flag="Warning"),),
-        "n_checks_failed": 0,
-        "n_checks_warning": 0,
-        "n_checks_unknown": 0,
-        "n_checks_reported": 9,
-        "n_checks_scored": 9,
-        "strongest_probe": "Per position nucleotide content",
-        "max_probe_auroc": 0.62,
-        "max_probe_accuracy": 0.58,
-        "max_leaked_test_pct": 1.5,
-        "max_leaked_train_pct": 0.2,
-        "worst_leakage_comparison": "train vs test",
-        "n_split_comparisons": 2,
-        "probe_auroc_by_split": {"train": 0.62, "test": 0.61},
+        "benchmark_id": "C:one",
+        "split": "test",
+        "flags": {name: "Pass" for name in qc.CLASS_CHECKS},
+        "probe_aurocs": {"train": {PROBE: 0.62}, "test": {PROBE: 0.61}},
+        "leakage": qc.Leakage(
+            against="train", flag="Warning", pct_found_in_against=1.5, pct_of_against_found=0.2
+        ),
     }
     fields.update(overrides)
     return qc.Panel(**fields)
 
 
+def a_leakage(found: float, of: float, flag: str = "Pass") -> qc.Leakage:
+    return qc.Leakage(against="train", flag=flag, pct_found_in_against=found, pct_of_against_found=of)
+
+
+def line_for(panel: qc.Panel) -> str:
+    return " ".join(render.qc_line(panel, RECORD))
+
+
+@pytest.fixture(autouse=True)
+def qc_results(monkeypatch):
+    """A synthetic panel for every scoring split, in place of the Zenodo fetch."""
+    panels = {
+        (benchmark_id, split): a_panel(benchmark_id=benchmark_id, split=split)
+        for benchmark_id, benchmark in benchmarks.registry().items()
+        for split in benchmark.scoring_splits
+    }
+    monkeypatch.setattr(qc, "published", lambda: (panels, RECORD))
+    return panels
+
+
 # --- the shape of the document ---------------------------------------------
 
 
-def test_eleven_tables_across_ten_benchmarks(empty):
+def test_ten_tables_across_nine_benchmarks(empty):
     """The one structural fact this repository is built around.
 
     `miRBench:AGO2_eCLIP_Manakov2022` is scored on `test` (324,171 rows) and on
@@ -92,8 +104,8 @@ def test_eleven_tables_across_ten_benchmarks(empty):
     quantities of different rows.
     """
     built = render.sections(empty)
-    assert len(built) == 11
-    assert len({section["benchmark"].benchmark_id for section in built}) == 10
+    assert len(built) == 10
+    assert len({section["benchmark"].benchmark_id for section in built}) == 9
     manakov = [
         section for section in built
         if section["benchmark"].benchmark_id == "miRBench:AGO2_eCLIP_Manakov2022"
@@ -102,7 +114,7 @@ def test_eleven_tables_across_ten_benchmarks(empty):
 
 
 def test_the_table_order_is_the_pin_and_not_the_scores(empty):
-    """Rank order from `core_set.csv`, which carries the facet argument."""
+    """Alphabetical, from `core_set.csv`."""
     built = render.sections(empty)
     assert [section["benchmark"].benchmark_id for section in built][:2] == list(
         benchmarks.launch_set()[:2]
@@ -129,119 +141,74 @@ def test_rendering_is_deterministic(empty):
 
 
 def test_a_probe_is_never_attributed_to_rows_it_was_not_measured_on():
-    """The distinction that made `probe_auroc_on` return `None`.
-
-    `max_probe_auroc` is the maximum over every split the audit measured, and on
-    two of the ten Core Set benchmarks the only measurement is on `train`.
-    Printing it under a `test` table would attribute a number to rows it was not
-    computed on -- which is the single thing a page comparing scores on those rows
-    must not do.
+    """Printing a `train` AUROC under a `test` table would attribute a number to
+    rows it was not computed on -- the single thing a page comparing scores on
+    those rows must not do. `BEACON:CRISPROnTarget` has no probe AUROC on `test`.
     """
-    panel = a_panel(probe_auroc_by_split={"train": 0.62}, max_probe_auroc=0.62)
-    line = " ".join(render.qc_line(panel, "test", {"run_label": "r"}))
+    line = line_for(a_panel(probe_aurocs={"train": {PROBE: 0.62}}))
     assert "no probe AUROC for the `test` split" in line
-    assert "0.620, on `train`" in line
+    assert "On `train`, the strongest single probe" in line
+    assert "AUROC 0.620" in line
 
-    measured = a_panel(probe_auroc_by_split={"train": 0.62, "test": 0.61})
-    line = " ".join(render.qc_line(measured, "test", {"run_label": "r"}))
+    line = line_for(a_panel())
     assert "0.610 on the `test` split" in line
     assert "0.620" not in line
 
 
-def test_the_real_snapshot_has_two_benchmarks_the_probe_was_not_measured_on():
-    """So the branch above is the corpus's state and not a hypothetical."""
-    panels = qc.panels()
-    without = [
-        benchmark_id
-        for benchmark_id in benchmarks.launch_set()
-        for split in benchmarks.get(benchmark_id).scoring_splits
-        if panels[benchmark_id].probe_auroc_on(split) is None
-    ]
-    assert without, "if this is empty the branch is dead code, not a passing test"
-
-
-def test_both_splits_of_a_leakage_comparison_are_named():
-    """The query side is `val` rather than `test` on a quarter of the corpus.
-
-    So "of the test split" would be about the wrong rows on 25 of the 93 datasets.
-    """
-    panel = a_panel(worst_leakage_comparison="train vs val", max_leaked_test_pct=3.0)
-    line = " ".join(render.qc_line(panel, "test", {"run_label": "r"}))
-    assert "3.00% of the rows in `val` were also found in `train`" in line
-
-
-def test_a_comparison_that_is_not_about_this_table_says_so():
-    """A percentage under a table is read as being about that table.
-
-    The snapshot carries the dataset's worst comparison, not one per split, so on
-    Manakov the `train vs test_leftout` figure appears above the `test` table too.
-    """
-    panel = a_panel(worst_leakage_comparison="train vs test_leftout", max_leaked_test_pct=1.3)
-    line = " ".join(render.qc_line(panel, "test", {"run_label": "r"}))
-    assert "does not involve the `test` split this table scores" in line
-
-    same = a_panel(worst_leakage_comparison="train vs test", max_leaked_test_pct=1.3)
-    assert "does not involve" not in " ".join(
-        render.qc_line(same, "test", {"run_label": "r"})
-    )
+def test_the_leakage_sentence_is_about_this_table_s_split():
+    panel = a_panel(split="test_leftout", leakage=a_leakage(1.3, 0.02))
+    line = line_for(panel)
+    assert "1.30% of the rows in `test_leftout` were also found in `train`" in line
+    assert "0.02% of the rows in `train` were found in `test_leftout`" in line
 
 
 def test_no_overlap_and_no_scan_are_different_sentences():
-    none = a_panel(max_leaked_test_pct=0.0)
-    assert "found no rows of one split present in another" in " ".join(
-        render.qc_line(none, "test", {"run_label": "r"})
-    )
-    absent = a_panel(max_leaked_test_pct=None)
-    assert "nothing to compare" in " ".join(
-        render.qc_line(absent, "test", {"run_label": "r"})
-    )
+    assert "found no rows of `test` in `train`" in line_for(a_panel(leakage=a_leakage(0, 0)))
+    assert "made no comparison for the `test` split" in line_for(a_panel(leakage=None))
 
 
 def test_a_pass_carries_the_note_that_stops_it_reading_as_clean():
     """`VOCABULARY.md`: a `Pass` establishes only that these ten checks do not
     separate the classes. Rendered on every table that has one, not once at the top.
     """
-    passing = a_panel(
-        overall_verdict="Pass",
-        worst_class_flag="Pass",
-        checks=tuple(qc.Check(name=name, flag="Pass") for name in qc.CHECKS),
-    )
-    line = " ".join(render.qc_line(passing, "test", {"run_label": "r"}))
-    assert "establishes only that these ten checks do not separate the classes" in line
+    note = "establishes only that these ten checks do not separate the classes"
+    assert note in line_for(a_panel(leakage=a_leakage(0, 0)))
+    assert note not in line_for(a_panel())
+
+    unknown = {**{name: "Pass" for name in qc.CLASS_CHECKS}, qc.PROBE_CHECKS[0]: "Unknown"}
+    assert note not in line_for(a_panel(flags=unknown, leakage=a_leakage(0, 0)))
 
 
-def test_the_flag_counts_come_off_the_flags_and_not_off_the_count_columns():
-    """`qc.read()` validates the summary flags against the ten and not the counts.
-
-    So the flags are the checked quantity. A snapshot whose `n_checks_warning`
-    disagreed with its flags would render the flags, which is the half that was
-    verified.
-    """
-    checks = tuple(
-        qc.Check(name=name, flag="Warning" if index < 3 else "Pass")
+def test_the_flag_counts_are_the_flags_on_this_split():
+    flags = {
+        name: "Warning" if index < 3 else "Pass"
         for index, name in enumerate(qc.CLASS_CHECKS)
-    ) + (qc.Check(name=qc.LEAKAGE_SCAN, flag="Pass"),)
-    panel = a_panel(checks=checks, n_checks_warning=0)
-    line = " ".join(render.qc_line(panel, "test", {"run_label": "r"}))
-    assert "`Warning` on three of the nine class-distribution checks" in line
+    }
+    assert "`Warning` on three of the nine class-distribution checks" in line_for(
+        a_panel(flags=flags)
+    )
 
 
 def test_unknown_is_reported_apart_and_never_as_a_pass():
-    checks = tuple(
-        qc.Check(name=name, flag="Unknown" if index < 2 else "Pass")
+    flags = {
+        name: "Unknown" if index < 2 else "Pass"
         for index, name in enumerate(qc.CLASS_CHECKS)
-    ) + (qc.Check(name=qc.LEAKAGE_SCAN, flag="Pass"),)
-    panel = a_panel(checks=checks)
-    line = " ".join(render.qc_line(panel, "test", {"run_label": "r"}))
+    }
+    line = line_for(a_panel(flags=flags))
     assert "`Pass` on all seven class-distribution checks" in line
-    assert "two further check(s) are `Unknown`" in line
+    assert "Another two check(s) are `Unknown`" in line
     assert "which is not a `Pass`" in line
 
 
-def test_the_audit_run_is_named_on_every_table(empty):
-    label = qc.provenance()["run_label"]
+def test_the_zenodo_record_is_named_on_every_table(empty):
     markdown = render.results_markdown(empty)
-    assert markdown.count(f"audit run `{label}`") == 11
+    assert markdown.count(f"[Zenodo record {RECORD}]({qc.record_url(RECORD)})") == 10
+
+
+def test_a_scoring_split_without_qc_results_stops_the_render(empty, qc_results):
+    qc_results.pop(("BEACON:CRISPROnTarget", "test"))
+    with pytest.raises(qc.QCInvalid, match="BEACON:CRISPROnTarget"):
+        render.results_markdown(empty)
 
 
 # --- the table -------------------------------------------------------------
@@ -304,10 +271,48 @@ def test_the_runs_column_is_present_and_is_not_the_sort_key():
     assert markdown.index("| 1 | one run") < markdown.index("| 2 | three runs")
 
 
-def test_a_regression_table_publishes_spearman(empty):
-    markdown = render.results_markdown(empty)
-    assert "Spearman ρ" in markdown
-    assert "AUROC" in markdown
+def test_each_table_names_the_package_s_metric():
+    document = {
+        "schema_version": 1,
+        "results": [
+            an_entry(),
+            an_entry(benchmark_id="mRNABench:rnahl-human", public_metric="spearman"),
+        ],
+    }
+    markdown = render.results_markdown(document)
+    assert "| # | Method | Average precision |" in markdown
+    assert "| # | Method | Spearman ρ |" in markdown
+
+
+def test_a_classification_table_shows_auroc_after_the_interval():
+    """In the probe's units, beside the public metric and never the sort key."""
+    document = {
+        "schema_version": 1,
+        "results": [
+            an_entry(submission="2026-09-01-high-auroc", method_name="high auroc",
+                     public_value=0.6, secondary={"auroc": 0.95}),
+            an_entry(submission="2026-09-02-high-ap", method_name="high ap",
+                     public_value=0.9, secondary={"auroc": 0.55}),
+            an_entry(submission="2026-09-03-no-auroc", method_name="no auroc",
+                     public_value=0.5, secondary={}),
+            an_entry(benchmark_id="mRNABench:rnahl-human", public_metric="spearman",
+                     secondary={"pearson": 0.5}),
+        ],
+    }
+    markdown = render.results_markdown(document)
+    assert f"| # | Method | Average precision | {metrics.CI_LABEL} | AUROC | Runs |" in markdown
+    assert f"| # | Method | Spearman ρ | {metrics.CI_LABEL} | Runs |" in markdown
+    assert "| 1 | high ap | 0.9000 | 0.7801–0.8402 | 0.5500 | 1 |" in markdown
+    assert "| 2 | high auroc | 0.6000 | 0.7801–0.8402 | 0.9500 | 1 |" in markdown
+    assert "| 3 | no auroc | 0.5000 | 0.7801–0.8402 | n/a | 1 |" in markdown
+
+
+def test_every_metric_a_table_can_show_has_a_name_here():
+    shown = {name for names in render.TABLE_SECONDARY.values() for name in names}
+    named = set(render.COPY["metric_names"])
+    assert set(benchmarks.SCORING_METRICS.values()) | shown <= named
+    for task, names in render.TABLE_SECONDARY.items():
+        assert set(names) <= set(benchmarks.METRICS[task])
 
 
 # --- the notes -------------------------------------------------------------
@@ -318,17 +323,23 @@ def test_the_two_scoring_split_note_is_on_both_of_its_tables(empty):
     assert markdown.count("**Two scoring splits.**") == 2
 
 
-def test_a_dataset_we_may_not_redistribute_says_so(empty):
-    """`nucleotide_benchmarks:splice_sites_donors` is CC BY-NC-SA and the licensor
-    declined republication, so its instructions differ from the other nine."""
+def test_every_core_set_benchmark_may_be_redistributed(empty):
+    """So no table carries the note below today."""
+    assert all(
+        benchmarks.get(benchmark_id).redistribution == "permitted"
+        for benchmark_id in benchmarks.launch_set()
+    )
+    assert "not ours to redistribute" not in render.results_markdown(empty)
+
+
+def test_a_dataset_we_may_not_redistribute_says_so(empty, monkeypatch):
+    """`nucleotide_benchmarks` is CC BY-NC-SA and the licensor declined
+    republication, so a table for one of its datasets sends readers upstream."""
+    monkeypatch.setattr(
+        benchmarks, "launch_set", lambda: ("nucleotide_benchmarks:splice_sites_donors",)
+    )
     markdown = render.results_markdown(empty)
     assert markdown.count("not ours to redistribute") == 1
-    denied = [
-        benchmark_id
-        for benchmark_id in benchmarks.launch_set()
-        if benchmarks.get(benchmark_id).redistribution != "permitted"
-    ]
-    assert denied == ["nucleotide_benchmarks:splice_sites_donors"]
 
 
 # --- no typed numbers ------------------------------------------------------
@@ -443,12 +454,7 @@ def test_a_missing_results_file_says_what_writes_it(tmp_path: Path):
         render.read_results(tmp_path / "results.json")
 
 
-# --- the command and the committed files -----------------------------------
-
-
-def test_the_committed_files_are_what_the_committed_results_render():
-    """The gate CI runs, as a test, so a local suite catches it too."""
-    assert cli.main(["render", "--check"]) == 0
+# --- the command -----------------------------------------------------------
 
 
 def test_the_command_reports_a_stale_file_as_exit_four(tmp_path: Path, monkeypatch, capsys):

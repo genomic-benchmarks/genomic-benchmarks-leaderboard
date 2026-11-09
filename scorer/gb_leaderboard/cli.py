@@ -62,9 +62,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--against",
         metavar="SUBMISSION",
         help=(
-            "a second submission on the same benchmark and scoring split; adds a "
-            "paired bootstrap on the difference, which is the only honest way to "
-            "read one entry as beating another"
+            "a second submission; adds a paired bootstrap on the difference for "
+            "every scoring split, which is the only honest way to read one entry "
+            "as beating another"
         ),
     )
 
@@ -126,10 +126,11 @@ def _validate(path: str) -> int:
         print(report(problems), file=sys.stderr)
         return EXIT_INVALID
     assert validated is not None
+    n_benchmarks = len({entry.benchmark_id for entry in validated.entries})
     print(
-        f"{path}: ok — {validated.benchmark_id} "
-        f"[{validated.scoring_split}] {len(validated.runs)} run(s), "
-        f"{validated.split.n_rows} ids"
+        f"{path}: ok — {len(validated.entries)} scoring splits across "
+        f"{n_benchmarks} benchmarks, {validated.n_runs} run(s), "
+        f"{validated.n_ids:,} ids per run"
     )
     return EXIT_OK
 
@@ -153,12 +154,12 @@ def _score(path: str, against: str | None, as_json: bool) -> int:
             print(report(other_problems), file=sys.stderr)
             return EXIT_INVALID
 
-    row = score_submission(validated, against=other)
+    rows = score_submission(validated, against=other)
     if as_json:
-        json.dump(row, sys.stdout, indent=2, sort_keys=True)
+        json.dump(rows, sys.stdout, indent=2, sort_keys=True)
         sys.stdout.write("\n")
     else:
-        print(summarise(row))
+        print(summarise(rows))
     return EXIT_OK
 
 
@@ -210,8 +211,8 @@ def _build(
     print(f"{written}: {len(rows)} row(s)")
     missing = build_module.core_set_without_rows(document)
     if missing:
-        # Stated rather than warned. Ten empty tables is the launch state, and
-        # every one of them still carries its QC line.
+        # Stated rather than warned: an empty table is a launch state, and it
+        # still carries its QC line.
         print(
             f"  {len(missing)} Core Set benchmark(s) with no entry: "
             f"{', '.join(missing)}"
@@ -225,10 +226,8 @@ def _check_membership(root: str, unavailable: NotAvailableYet) -> int:
     Every published number needs a corpus, so on a fork's pull request nothing can
     be recomputed and the gate has to say what it did check rather than pass
     quietly. What survives is membership: `results.json` may hold no row that no
-    submission produces. The other direction is not a failure — a merged
-    submission with no row yet is the prototype's ordinary state until the corpus
-    is fetchable (`Leaderboard_prototype_plan.md` section 5), and treating it as
-    staleness would make the offline job red for being honest.
+    submission produces. The other direction is not a failure: a merged submission
+    with no row yet is waiting for `score.yml` to score it.
     """
     from . import build as build_module
 
@@ -243,9 +242,10 @@ def _check_membership(root: str, unavailable: NotAvailableYet) -> int:
         )
         return EXIT_STALE
 
+    unscored = sorted({key.rsplit("/", 1)[1] for key in awaiting})
     print(
         f"{build_module.RESULTS.name}: {len(build_module.published())} published row(s), "
-        f"{len(awaiting)} submission(s) not scored yet"
+        f"{len(unscored)} submission(s) not scored yet ({len(awaiting)} row(s))"
     )
     # Loud rather than silent, for the reason the `contract` job in ci.yml gives
     # about a skip: a check that ran against nothing must not read as one that
@@ -255,7 +255,7 @@ def _check_membership(root: str, unavailable: NotAvailableYet) -> int:
         f"  Nothing was scored, so no published value was recompared: "
         f"{str(unavailable).splitlines()[0]}"
     )
-    for name in awaiting:
+    for name in unscored:
         print(f"    awaiting a score: {name}")
     return EXIT_OK
 

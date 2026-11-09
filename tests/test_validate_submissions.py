@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import CLASSIFICATION, a_submission, write_submission
+from tests.conftest import a_submission, write_submission
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -103,7 +103,7 @@ def test_entries_come_back_in_directory_order_and_blank_lines_do_not():
 
 
 @pytest.fixture
-def checkout(tmp_path: Path) -> Path:
+def checkout(tmp_path: Path, small_core_set) -> Path:
     """A checkout-shaped tree holding one valid submission."""
     write_submission(
         tmp_path / "submissions" / "2026-09-02-kmer-logreg", a_submission()
@@ -115,7 +115,7 @@ def test_a_valid_submission_reports_what_it_is(checkout: Path):
     body, ok = script.markdown(diff("A\tsubmissions/2026-09-02-kmer-logreg/submission.yaml"), checkout)
     assert ok
     assert script.MARKER in body
-    assert CLASSIFICATION in body
+    assert "2 scoring splits across 2 Core Set benchmarks · 1 run(s) · 2,299 ids per run" in body
     assert "— ok" in body
 
 
@@ -131,19 +131,51 @@ def test_an_invalid_submission_carries_every_problem(checkout: Path):
     assert "declares runs: 9" in body
 
 
-def test_a_modified_submission_is_a_finding_even_when_it_still_validates(checkout: Path):
+PUBLISHED = {"2026-09-02-kmer-logreg", "2026-08-01-vanished"}
+
+
+def test_a_modified_published_submission_is_a_finding_even_when_it_still_validates(checkout: Path):
     """Published results do not move. The submission is fine and the pull request
     is not, and the report has to say the second thing rather than `ok`."""
-    body, ok = script.markdown(diff("M\tsubmissions/2026-09-02-kmer-logreg/submission.yaml"), checkout)
+    body, ok = script.markdown(
+        diff("M\tsubmissions/2026-09-02-kmer-logreg/submission.yaml"), checkout, PUBLISHED
+    )
     assert not ok
     assert "modified, not added" in body
     assert "never an edit to an existing one" in body
 
 
-def test_a_removed_submission_is_a_finding(checkout: Path):
-    body, ok = script.markdown(diff("D\tsubmissions/2026-08-01-vanished/submission.yaml"), checkout)
+def test_a_removed_published_submission_is_a_finding(checkout: Path):
+    body, ok = script.markdown(
+        diff("D\tsubmissions/2026-08-01-vanished/submission.yaml"), checkout, PUBLISHED
+    )
     assert not ok
-    assert "removed" in body
+    assert "— removed" in body
+
+
+def test_an_unpublished_submission_may_be_corrected_or_withdrawn(checkout: Path):
+    """Nothing was published from it, so nothing published moves."""
+    body, ok = script.markdown(
+        diff(
+            "M\tsubmissions/2026-09-02-kmer-logreg/submission.yaml",
+            "D\tsubmissions/2026-08-01-vanished/submission.yaml",
+        ),
+        checkout,
+        set(),
+    )
+    assert ok
+    assert "— withdrawn" in body
+    assert "modified, not added" not in body
+
+
+def test_published_submissions_are_read_from_a_results_file(tmp_path: Path):
+    results = tmp_path / "results.json"
+    results.write_text(
+        '{"results": [{"submission": "a"}, {"submission": "a"}, {"submission": "b"}]}',
+        encoding="utf-8",
+    )
+    assert script.published_submissions(results) == {"a", "b"}
+    assert script.published_submissions(tmp_path / "absent.json") == set()
 
 
 def test_a_pull_request_that_touches_no_submission_says_so(checkout: Path):

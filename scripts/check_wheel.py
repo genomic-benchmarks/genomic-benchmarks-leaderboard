@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Read the pins back out of an installed wheel.
 
-`gb_leaderboard` reaches its four data files through `importlib.resources`, and
+`gb_leaderboard` reaches its three data files through `importlib.resources`, and
 whether those files are in the wheel is decided by `[tool.setuptools.package-data]`
-in pyproject.toml — a list of four names rather than a glob, deliberately, so that
-a fifth file cannot ship by accident. The cost of naming them is that one can be
+in pyproject.toml — a list of three names rather than a glob, deliberately, so that
+a fourth file cannot ship by accident. The cost of naming them is that one can be
 left out, and no test can catch it: pytest puts `scorer/` on the path, so every
 test reads the files out of the source tree whether or not the build copied them.
 A missing entry is a package that installs, imports, and raises on the first call
@@ -50,10 +50,8 @@ SPLITS = 234
 # The Core Set, as `data/core_set.csv` pins it. Whether it is still the package's
 # Core Set is a different question, asked by tests/test_contract.py against an
 # installed genomic-benchmarks-data; this only asks whether the pin arrived.
-LAUNCH_SET = 10
-FIRST_LAUNCH_MEMBER = "GUE_v2:transcription_factor_prediction_mouse_2"
-
-CONFIG_SECTIONS = {"corpus", "scoring", "positive_label"}
+LAUNCH_SET = 9
+FIRST_LAUNCH_MEMBER = "BEACON:CRISPROnTarget"
 
 
 class Report:
@@ -152,32 +150,18 @@ def check_launch_set(benchmarks, report: Report) -> dict:
         f"{len(launch_set)} in the launch set, expected {LAUNCH_SET}: {launch_set}",
     )
 
-    # In selection rank order, not sorted: the order is what the pin records, and
-    # a reader that sorted it would still have ten of the right benchmarks.
     report.require(
         launch_set[:1] == (FIRST_LAUNCH_MEMBER,),
-        f"the launch set does not open on {FIRST_LAUNCH_MEMBER}, so the pin is not "
-        f"in selection rank order: {launch_set[:1]}",
+        f"the launch set does not open on {FIRST_LAUNCH_MEMBER}: {launch_set[:1]}",
     )
 
     return {"launch_set": launch_set}
 
 
-def check_config(benchmarks, report: Report) -> dict:
-    """`leaderboard.toml`, through `config()`."""
-    config = benchmarks.config()
-    missing = sorted(CONFIG_SECTIONS - set(config))
-    report.require(not missing, f"leaderboard.toml has no {missing}")
-
-    return {"config": config}
-
-
-# In the order they read: the corpus, then the ten of it that launch, then this
-# repository's judgements about them.
+# In the order they read: the corpus, then the Core Set.
 CHECKS = (
     ("registry", check_registry),
     ("launch set", check_launch_set),
-    ("config", check_config),
 )
 
 
@@ -206,8 +190,7 @@ def main() -> int:
 
     print(
         f"{MODULE}: {len(facts['registry'])} benchmarks over {facts['splits']} splits, "
-        f"{len(facts['launch_set'])} in the launch set, corpus "
-        f"{facts['config']['corpus']['default_major_version']}, all read out of the "
+        f"{len(facts['launch_set'])} in the launch set, all read out of the "
         f"installed wheel"
     )
     return 0
