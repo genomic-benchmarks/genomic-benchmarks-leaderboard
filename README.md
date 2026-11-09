@@ -97,16 +97,16 @@ AUROC in the QC line above it.
 <!-- results:begin -->
 | Benchmark | Task | Scored on | Entries | Best public metric |
 |---|---|---|---|---|
-| [BEACON:CRISPROnTarget](RESULTS.md#beaconcrisprontarget) | Regression | `test` | 0 | — |
-| [genomic-benchmarks:drosophila_enhancers_stark](RESULTS.md#genomic-benchmarksdrosophila_enhancers_stark) | Binary classification | `test` | 0 | — |
-| [GUE_v2:epigenetic_marks_prediction_H3K4me3](RESULTS.md#gue_v2epigenetic_marks_prediction_h3k4me3) | Binary classification | `test` | 0 | — |
-| [GUE_v2:transcription_factor_prediction_mouse_4](RESULTS.md#gue_v2transcription_factor_prediction_mouse_4) | Binary classification | `test` | 0 | — |
-| [miRBench:AGO2_eCLIP_Manakov2022](RESULTS.md#mirbenchago2_eclip_manakov2022--test) | Binary classification | `test` | 0 | — |
-| [miRBench:AGO2_eCLIP_Manakov2022](RESULTS.md#mirbenchago2_eclip_manakov2022--test_leftout) | Binary classification | `test_leftout` | 0 | — |
-| [mRNABench:rnahl-human](RESULTS.md#mrnabenchrnahl-human) | Regression | `test` | 0 | — |
-| [mRNABench:translation-efficiency-human](RESULTS.md#mrnabenchtranslation-efficiency-human) | Regression | `test` | 0 | — |
-| [OmniGenBench:pro_seq_m_esculenta](RESULTS.md#omnigenbenchpro_seq_m_esculenta) | Binary classification | `test` | 0 | — |
-| [OmniGenBench:promoter_strength_protoplast](RESULTS.md#omnigenbenchpromoter_strength_protoplast) | Regression | `test` | 0 | — |
+| [BEACON:CRISPROnTarget](RESULTS.md#beaconcrisprontarget) | Regression | `test` | 1 | Spearman ρ 0.0008 |
+| [genomic-benchmarks:drosophila_enhancers_stark](RESULTS.md#genomic-benchmarksdrosophila_enhancers_stark) | Binary classification | `test` | 1 | Average precision 0.5011 |
+| [GUE_v2:epigenetic_marks_prediction_H3K4me3](RESULTS.md#gue_v2epigenetic_marks_prediction_h3k4me3) | Binary classification | `test` | 1 | Average precision 0.5305 |
+| [GUE_v2:transcription_factor_prediction_mouse_4](RESULTS.md#gue_v2transcription_factor_prediction_mouse_4) | Binary classification | `test` | 1 | Average precision 0.5084 |
+| [miRBench:AGO2_eCLIP_Manakov2022](RESULTS.md#mirbenchago2_eclip_manakov2022--test) | Binary classification | `test` | 1 | Average precision 0.5147 |
+| [miRBench:AGO2_eCLIP_Manakov2022](RESULTS.md#mirbenchago2_eclip_manakov2022--test_leftout) | Binary classification | `test_leftout` | 1 | Average precision 0.4990 |
+| [mRNABench:rnahl-human](RESULTS.md#mrnabenchrnahl-human) | Regression | `test` | 1 | Spearman ρ 0.0094 |
+| [mRNABench:translation-efficiency-human](RESULTS.md#mrnabenchtranslation-efficiency-human) | Regression | `test` | 1 | Spearman ρ 0.0217 |
+| [OmniGenBench:pro_seq_m_esculenta](RESULTS.md#omnigenbenchpro_seq_m_esculenta) | Binary classification | `test` | 1 | Average precision 0.5043 |
+| [OmniGenBench:promoter_strength_protoplast](RESULTS.md#omnigenbenchpromoter_strength_protoplast) | Regression | `test` | 1 | Spearman ρ -0.0090 |
 
 Generated from `results/results.json`; the full tables, each headed by what `genomic-benchmarks-qc` measured on its split, are in [RESULTS.md](RESULTS.md).
 <!-- results:end -->
