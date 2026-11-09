@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate the submission directories a pull request touched, as a comment.
 
-Plan step A5. `.github/workflows/validate.yml` runs this; the logic is here
+`.github/workflows/validate.yml` runs this; the logic is here
 rather than in the workflow so that it can be tested, which the shape of the
 answer needs -- deciding *which* directories a diff touched is where this can be
 wrong in a way that reads as green.

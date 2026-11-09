@@ -1,4 +1,4 @@
-"""The metrics and the intervals — step 2.5.
+"""The metrics and the intervals.
 
 Two kinds of test here. Most are ordinary: a metric with a known value, a skip
 rule, a NaN that has to survive as `null`. The ones that matter more are about the

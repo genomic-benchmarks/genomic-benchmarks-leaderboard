@@ -58,14 +58,14 @@ DIRECTORY_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)$")
 #
 #   1. `GB_LEADERBOARD_SCHEMA`, for a caller that knows better than this search.
 #   2. The checkout this module was imported from. This is the case that matters:
-#      validation runs on a pull request (5.2), where the schema and the
+#      validation runs on a pull request, where the schema and the
 #      submission being validated arrive in the same checkout.
 #   3. A copy shipped inside the package, if some future build step puts one
 #      there. Nothing puts one there today, and `setuptools` cannot include a file
 #      from outside the package directory, so an install that discards the tree
 #      cannot validate. That is a real limitation and it is stated rather than
-#      papered over: it needs a build hook, and nothing in the plan installs this
-#      package away from its checkout.
+#      papered over: it needs a build hook, and nothing here validates from an
+#      install away from its checkout.
 _SCHEMA_NAME = "submission.schema.json"
 _SCHEMA_ENV = "GB_LEADERBOARD_SCHEMA"
 

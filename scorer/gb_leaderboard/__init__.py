@@ -15,15 +15,14 @@ benchmark it learns through two things and nothing else:
   what `genomic-benchmarks-data` states. Offline, and small enough to commit.
 - `gb_leaderboard.truth`, the only module in the package that imports
   `genomic_benchmarks_data`. That keeps the surface the two repositories have to
-  agree on one file long, and it is where the gap between `CONTRACT.md` section 6
-  and the API the package actually exposes is recorded.
+  agree on one file long.
 
 The renderer also reads the QC results published on Zenodo, fetched through the same
 package by `gb_leaderboard.qc`, for the line above each table. The scorer never
 reads them.
 """
 
-# The scorer's own version. It is recorded in every result row it writes (CONTRACT.md
-# section 5 of the plan's step 2.5: the scorer must be self-describing), so a bump here
-# is visible in the published results and must not be made casually.
+# The scorer's own version. The scorer must be self-describing, so it is recorded in
+# every result row it writes: a bump here is visible in the published results and must
+# not be made casually.
 __version__ = "0.0.0"

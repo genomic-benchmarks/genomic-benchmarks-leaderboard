@@ -1,7 +1,7 @@
 """The ID contract, checked against the corpus's own freeze.
 
-`CONTRACT.md` section 3 is the clause the most existing code depends on, so these
-tests assert against the 234 recorded digests rather than against examples: if
+The ID scheme is the rule the most existing code depends on, so these tests
+assert against the 234 recorded digests rather than against examples: if
 this module composed IDs any differently from the freeze, 234 hashes would move.
 
 Most of this file goes away with `gb_leaderboard.ids` itself -- see that module's

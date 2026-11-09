@@ -1,6 +1,6 @@
 # What a pull request gets: the validator's report, as a comment.
 #
-# Plan step A5. One job, and the whole of its security model is what it does not
+# One job, and the whole of its security model is what it does not
 # do. It installs this package and parses two kinds of file — `submission.yaml`
 # and gzipped `id,prediction` CSV. It holds no secret, fetches no corpus, needs no
 # data package and **executes nothing the submitter wrote**. That last property is

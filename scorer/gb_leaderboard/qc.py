@@ -23,7 +23,7 @@ misreport what was measured:
 The worst flag is not a verdict on the dataset.
     A `Pass` establishes only that these ten checks do not separate the classes,
     which makes every number here a lower bound on what a learned model could
-    recover. `VOCABULARY.md` governs how a flag reaches a reader.
+    recover.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ from typing import Iterable
 from . import truth
 
 # The nine class-distribution checks `evaluate-classes` runs, in the order the
-# tool reports them: six probes and three integrity checks (VOCABULARY.md).
+# tool reports them: six probes and three integrity checks.
 PROBE_CHECKS = (
     "Sequence lengths",
     "Per sequence GC content",

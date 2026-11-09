@@ -1,4 +1,4 @@
-# Post the validator's report on the pull request. The other half of step A5.
+# Post the validator's report on the pull request. The other half of `validate.yml`.
 #
 # It is a second workflow because of one GitHub rule: in a `pull_request` run
 # from a fork, `GITHUB_TOKEN` is read-only whatever the `permissions` block says.
