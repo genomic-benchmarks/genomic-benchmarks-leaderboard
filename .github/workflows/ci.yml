@@ -1,27 +1,14 @@
 # What CI can check here is bounded by where the ground truth lives. The corpus
-# is in genomic-benchmarks-data; this repository holds pins of it. So the suite
-# runs offline against those pins, which is the point — a submission arrives as
-# a pull request and validating it must not depend on a network fetch.
+# is served by genomic-benchmarks-data; this repository holds pins of it. So the
+# test suite runs offline against those pins, which is the point -- a submission
+# arrives as a pull request and validating it must not depend on a network fetch.
 #
 # That leaves the pins only as good as whatever fails when they stop being true,
-# which is the `contract` job. It is the one job that needs the other repository,
-# and genomic-benchmarks-data is private, so it needs a credential this workflow
-# cannot assume it has:
-#
-#   secret DATA_REPO_TOKEN   a fine-grained personal access token with
-#                            `Contents: read` on
-#                            genomic-benchmarks/genomic-benchmarks-data.
-#                            `GITHUB_TOKEN` does not work — it is scoped to this
-#                            repository only, even within the same org.
-#   variable DATA_REPO_REF   which ref to build. Defaults to `main`. Set it to
-#                            `kat/dev` until that branch merges, because
-#                            `list_core_set()` is only on kat/dev and `main`
-#                            would fail the contract test by not having it.
-#
-# Without the secret the job is skipped and `access` says so as a warning, rather
-# than the workflow being red on every pull request over a credential no
-# contributor can supply. A skipped contract job is not a passing one: while it
-# skips, nothing at all compares the pins against the package.
+# which is the `contract` job. It installs the data package at the commit
+# pyproject.toml pins, compares every pin with what the package states, and loads
+# each Core Set scoring split through it to check the served rows against the
+# pinned row count, split_hash and IDs. It is also where the published tables are
+# checked, because the QC line above each one is fetched through the package.
 name: CI
 
 on:
@@ -58,9 +45,9 @@ jobs:
       # The baseline is generated, so it drifts like any other committed
       # generated file -- and a hand-edited prediction is worse than a stale
       # table, because it is a published number whose stated generator does not
-      # produce it. This regenerates all eleven directories from seeds 0, 1, 2
-      # and exits 1 naming the first line that differs. It needs no corpus: the
-      # IDs come from the row counts in data/frozen_splits.csv.
+      # produce it. This regenerates it from seeds 0, 1, 2 and exits 1 naming the
+      # first line that differs. It needs no corpus: the IDs come from the row
+      # counts in data/frozen_splits.csv.
       - name: The baseline submissions are what the seeds produce
         run: python scripts/make_random_baseline.py --check
 
@@ -77,13 +64,6 @@ jobs:
       # every number inside a row, which is why scoring happens on merge.
       - name: results.json is what submissions/ builds
         run: python -m gb_leaderboard.cli build --check
-
-      # The published tables. RESULTS.md and the marked region of README.md are
-      # both generated and both committed, so both can be edited by hand or left
-      # behind by a merge. This renders from the committed results.json -- no
-      # corpus, no package -- and exits 4 naming the file that is behind.
-      - name: RESULTS.md and the README table are what results.json renders
-        run: python -m gb_leaderboard.cli render --check
 
   wheel:
     name: The pins arrive in the wheel
@@ -110,72 +90,18 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: python ${{ github.workspace }}/scripts/check_wheel.py
 
-  access:
-    name: Can CI read the data package?
-    runs-on: ubuntu-latest
-    outputs:
-      granted: ${{ steps.probe.outputs.granted }}
-
-    steps:
-      # A separate job because the `secrets` context is not available in a
-      # job-level `if`, and `needs` is. The only thing said about the secret
-      # is whether it is empty.
-      - id: probe
-        env:
-          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
-        run: |
-          if [ -n "$DATA_REPO_TOKEN" ]; then
-            echo "granted=true" >> "$GITHUB_OUTPUT"
-            echo "Building genomic-benchmarks-data from ${{ vars.DATA_REPO_REF || 'main' }}."
-          else
-            echo "granted=false" >> "$GITHUB_OUTPUT"
-            # One line, because that is what a workflow command is. Assembled
-            # here so the sentence stays readable in the file.
-            why="genomic-benchmarks-data is private and no DATA_REPO_TOKEN secret"
-            why="$why is set, so the contract job was skipped. While it stays"
-            why="$why skipped, data/core_set.csv, data/frozen_splits.csv,"
-            why="$why data/dataset_info_snapshot.csv and"
-            why="$why schemas/spec_schema_version.json are copies that nothing"
-            why="$why compares against the package. See .github/workflows/ci.yml."
-            echo "::warning title=Nothing checked the pins against the data package::$why"
-          fi
-
   contract:
     name: The pins still match the data package
     runs-on: ubuntu-latest
-    needs: access
-    if: needs.access.outputs.granted == 'true'
 
     steps:
       - uses: actions/checkout@v4
-
-      # Into a subdirectory rather than at the workspace root. The package
-      # directory it contains would otherwise sit at the top of the workspace,
-      # where it shadows the installed wheel on sys.path and the job ends up
-      # reading a source tree it did not build.
-      - name: Check out genomic-benchmarks-data
-        uses: actions/checkout@v4
-        with:
-          repository: genomic-benchmarks/genomic-benchmarks-data
-          ref: ${{ vars.DATA_REPO_REF || 'main' }}
-          token: ${{ secrets.DATA_REPO_TOKEN }}
-          path: _data_package
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      # Built and installed rather than put on PYTHONPATH: the metadata reaches
-      # the package by a force-include of ../shared/core and a `metadata/`
-      # directory the wheel has to carry, so a source tree can answer calls a
-      # real install would not.
-      - name: Build and install the data package
-        run: |
-          pip install build
-          python -m build --wheel --outdir "$RUNNER_TEMP/dist" _data_package/genomic-benchmarks-data
-          pip install "$RUNNER_TEMP"/dist/*.whl
-
-      - run: pip install -e . pytest
+      - run: pip install -e .[data] pytest
 
       # Before pytest, and not instead of it. If the install above half worked,
       # `truth.package_available()` answers False, every test in
@@ -186,11 +112,20 @@ jobs:
         run: python scripts/regenerate_core_set.py --check
 
       # The same argument as above, for the larger pin: 234 splits by seven
-      # columns, and the one the validator's hardest check reads. It can be
-      # checked here rather than only by a maintainer because it regenerates from
-      # the package rather than from GenBench2_paper, which no runner can reach.
+      # columns, and the one the validator's hardest check reads.
       - name: The frozen splits pin, with an exit code
         run: python scripts/regenerate_frozen_splits.py --check
+
+      # Task types, label columns, positive labels and scoring splits.
+      - name: The dataset info pin, with an exit code
+        run: python scripts/regenerate_dataset_info.py --check
+
+      # The published tables. RESULTS.md and the marked region of README.md are
+      # both generated and both committed, so both can be edited by hand or left
+      # behind by a merge. This renders from the committed results.json and the
+      # QC results on Zenodo, and exits 4 naming the file that is behind.
+      - name: RESULTS.md and the README table are what results.json renders
+        run: python -m gb_leaderboard.cli render --check
 
       - name: The contract test
         run: python -m pytest tests/test_contract.py -r s

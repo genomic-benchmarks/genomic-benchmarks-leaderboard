@@ -1,6 +1,6 @@
 # What a merge to `main` does: regenerate the published files, and commit them.
 #
-# Plan step B1. `gb-leaderboard build` scores every submission into
+# `gb-leaderboard build` scores every submission into
 # `results/results.json`, `gb-leaderboard render` turns that into `RESULTS.md`
 # and the generated region of `README.md`, and anything that moved is committed
 # back. No human regenerates a published table by hand.
@@ -11,19 +11,18 @@
 # offline and cheap -- see `validate.yml`. Merge is where the cost is paid once.
 #
 # **What this job does not have, on purpose.** No `GB_LEADERBOARD_LOCAL_CORPUS`.
-# That variable is the maintainer route that reads the frozen corpus off one
-# filesystem in one building, and a row scored through it is marked
+# That variable is the route that reads a local copy of the corpus, and a row
+# scored through it is marked
 # `truth_source: local_corpus` and is not reproducible by the person reading it.
 # `build` refuses to write such a row to the published file anyway, but the
 # variable is absent here so the question never arises.
 #
-# **The scoring half is dormant until the data package publishes**, and it
-# switches itself on. `truth.package_available()` is the same question
-# `gb_leaderboard` asks internally: does the package import *and* answer a call.
-# While the answer is no, this job renders and commits and says loudly that it
-# scored nothing. When the package is installed below, the answer becomes yes,
-# the build step runs, and a `not available yet` from it is a hard failure
-# rather than the expected state. Stage B is one `pip install` in this file.
+# **The truth comes from `genomic-benchmarks-data`**, installed through the
+# `data` extra at the commit `pyproject.toml` pins, and so do the QC results the
+# tables are headed by. Every row this job writes is `truth_source: package` and
+# records that commit. If the package cannot serve a
+# split -- a checksum mismatch, an outage -- `build` exits 3 and the job fails
+# without committing anything, which is the right outcome for a published table.
 #
 # **A commit pushed with `GITHUB_TOKEN` does not start another workflow run.**
 # That is a GitHub rule and it is the reason this cannot loop -- but it also
@@ -41,6 +40,7 @@ on:
     paths:
       - "submissions/**"
       - "scorer/**"
+      - "pyproject.toml"
       - "results/results.json"
       - ".github/workflows/score.yml"
   # Also by hand: a maintainer regenerating after something upstream moved, and
@@ -71,40 +71,16 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Stage B adds `genomic-benchmarks-data` here, and that is the whole
-      # change: the step below starts answering yes on its own.
-      - run: pip install -e .
+      - run: pip install -e .[data]
 
-      - id: corpus
-        name: Can this run reach the corpus?
-        run: |
-          if python -c "import sys; from gb_leaderboard import truth; sys.exit(0 if truth.package_available() else 1)"; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-            echo "genomic-benchmarks-data answers, so submissions will be scored."
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            why="genomic-benchmarks-data is not installed here, so no submission"
-            why="$why was scored and results/results.json is unchanged. Every"
-            why="$why table still renders and still carries its QC line. This is"
-            why="$why the expected state until the data package publishes"
-            why="$why (plan step B1); .github/workflows/score.yml says what"
-            why="$why changes then."
-            echo "::warning title=Nothing was scored::$why"
-          fi
-
-      # Not `--allow-local` and not `--check`. This is the run that is allowed to
-      # write the published file, and a `not available yet` reaching it now means
-      # the install above half worked -- which is a failure, not a state to
-      # tolerate, because the step before it already established the corpus is
-      # reachable.
+      # Not `--allow-local` and not `--check`: this is the run that writes the
+      # published file.
       - name: Score every submission
-        if: steps.corpus.outputs.available == 'true'
         run: gb-leaderboard build
 
-      # Always, including the runs that scored nothing. `results.json` is not the
-      # only input the tables have: the QC lines, the Core Set and the split pins
-      # all live in `scorer/`, so a change to one of those changes what renders
-      # without any submission moving.
+      # `results.json` is not the only input the tables have: the QC lines, the
+      # Core Set and the split pins all live in `scorer/`, so a change to one of
+      # those changes what renders without any submission moving.
       - name: Render the tables
         run: gb-leaderboard render
 

@@ -1,32 +1,15 @@
-"""The audit's answer about each dataset: ten checks, ninety-three times.
+"""What `genomic-benchmarks-qc` measured on each split: the line above every table.
 
-This module reads one file — `qc/dataset_level_summary.csv` — and turns it into
-what `gb-leaderboard render` prints above a benchmark's table: the worst flag over
-the checks that scored, the strongest single probe and the AUROC it reaches on its
-own, and how much of the scoring split is also in train.
+Read from the QC results published on Zenodo, fetched through
+`genomic-benchmarks-data` (`truth.qc_tables()`): one table of the nine
+class-distribution checks per split, one of leakage comparisons between splits.
+Nothing is copied into this repository. The package commit `pyproject.toml` pins
+names the Zenodo record, and a published record's files do not change, so the
+render is reproducible from the pin.
 
-**Ninety-three rows for ten tables, deliberately.** The Core Set is defined as the
-datasets nothing was flagged `Fail` on, so almost everything the audit found sits
-outside the scored ten and none of it renders here. The other 83 rows are read by
-`genomic-benchmarks-audit`, which is where the catalogue and the browsable reports
-live; the snapshot is kept whole rather than filtered to ten so that widening the
-scored set is a change to `core_set.csv` and nothing else.
-
-**A snapshot, and rendered from the snapshot.** The audit runs in
-`GenBench2_paper`, writes into a `runs/` tree that is gitignored there, and
-publishes its summary tables to Zenodo. Calling out at render time would make
-every render depend on a network fetch; reading the upstream `runs/` tree would
-make it depend on a checkout no runner has. So the rollup is copied here, with its
-provenance recorded beside it, and the render is offline and byte-reproducible.
-`qc/README.md` says what refreshes it.
-
-**Not in `scorer/gb_leaderboard/data/`, deliberately.** The three files there are
-pins of what `genomic-benchmarks-data` states, and the `contract` job checks every
-one of them against the package. This one has no such check available: the audit
-output is not in the package, and its source is a private repository CI cannot
-reach. Filing it beside them would make that directory mean two things and would
-ship, inside the wheel, a table the scorer never reads. It is a render input, so
-it sits at the top level and this module takes a path.
+Everything here is about one split. A table scored on `test` is read against the
+flags the checks received on `test`, the strongest single probe's AUROC on `test`,
+and how much of `test` is also in `train`.
 
 Two distinctions the reader has to keep, because collapsing either one would
 misreport what was measured:
@@ -34,38 +17,28 @@ misreport what was measured:
 `Unknown` is not a blank.
     `Unknown` is the tool's fourth flag — a check that ran and could not be
     scored — and it renders as itself. A blank is a check that had nothing to run
-    on: `miRBench:AGO2_eCLIP_Klimentova2022` is test-only, so the leakage scan has
-    no train split to compare against and its cell is empty rather than `Pass`.
-    A blank read as `Pass` would claim a dataset was screened for leakage when it
-    was not.
+    on: a split with no comparison against `train` was not screened for leakage,
+    and reading that as `Pass` would claim it was.
 
 The worst flag is not a verdict on the dataset.
-    `overall_verdict` keeps the name it has upstream because it is a column in an
-    archived table. What it holds is the worst flag received across the ten
-    checks, and `VOCABULARY.md` is what governs how that reaches a reader. A
-    `Pass` establishes only that these ten checks do not separate the classes,
+    A `Pass` establishes only that these ten checks do not separate the classes,
     which makes every number here a lower bound on what a learned model could
-    recover.
+    recover. `VOCABULARY.md` governs how a flag reaches a reader.
 """
 
 from __future__ import annotations
 
 import csv
 import functools
-import json
+from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Iterable
 
-REPO = Path(__file__).resolve().parents[2]
-SNAPSHOT = REPO / "qc" / "dataset_level_summary.csv"
-PROVENANCE = REPO / "qc" / "provenance.json"
+from . import truth
 
 # The nine class-distribution checks `evaluate-classes` runs, in the order the
-# audit reports them, then the leakage scan `evaluate-splits` runs. Six probes and
-# three integrity checks make the nine (VOCABULARY.md); the split is kept because
-# the panel groups by it and because "integrity" and "probe" are the words the
-# convention settled on.
+# tool reports them: six probes and three integrity checks (VOCABULARY.md).
 PROBE_CHECKS = (
     "Sequence lengths",
     "Per sequence GC content",
@@ -80,8 +53,10 @@ INTEGRITY_CHECKS = (
     "Duplicate Sequences between Labels",
 )
 CLASS_CHECKS = PROBE_CHECKS + INTEGRITY_CHECKS
-LEAKAGE_SCAN = "Split leakage"
-CHECKS = CLASS_CHECKS + (LEAKAGE_SCAN,)
+
+# The comparison rows of the split-QC table. Its other rows are one summary per
+# dataset, which the line does not use: it reads the comparison for its own split.
+LEAKAGE_CHECK = "Data Leakage"
 
 FLAGS = ("Pass", "Warning", "Fail", "Unknown")
 
@@ -90,361 +65,120 @@ FLAGS = ("Pass", "Warning", "Fail", "Unknown")
 # than `Pass`, and putting it on this scale would let it be summarised away.
 _SEVERITY = {"Pass": 0, "Warning": 1, "Fail": 2}
 
-# The columns of the snapshot, which is a projection of the rollup rather than a
-# copy of it. `qc/README.md` says what was dropped and why.
-SNAPSHOT_COLUMNS = (
-    "collection",
-    "dataset_name",
-    "overall_verdict",
-    "worst_class_flag",
-    "n_checks_failed",
-    "n_checks_warning",
-    "n_checks_unknown",
-    "n_checks_reported",
-    "n_checks_scored",
-    "strongest_probe",
-    "max_probe_auroc",
-    "max_probe_accuracy",
-    "max_leaked_test_pct",
-    "max_leaked_train_pct",
-    "worst_leakage_comparison",
-    "n_split_comparisons",
-    *(f"flag: {name}" for name in CHECKS),
-    "max_probe_auroc: test",
-    "max_probe_auroc: test_leftout",
-    "max_probe_auroc: train",
-    "max_probe_auroc: val",
-)
 
-# The splits the rollup carries a per-split probe maximum for. `max_probe_auroc`
-# is the maximum over all of them, which is the wrong denominator for
-# the QC line: a submission scored on `test` has to be read against the probe on
-# `test`, not against a probe that did better on `train`.
-PROBE_SPLITS = ("test", "test_leftout", "train", "val")
-
-_PROJECTION = {
-    "dataset_name": "dataset",
-    **{column: column for column in SNAPSHOT_COLUMNS if column != "dataset_name"},
-}
-
-
-class SnapshotInvalid(ValueError):
-    """The snapshot does not say what a snapshot of this rollup can say.
-
-    Raised on read rather than tolerated, because every failure it catches is a
-    file that was edited by hand: a flag outside the tool's four, an
-    `overall_verdict` that is not the worst of the ten flags beside it, a dataset
-    listed twice. The panel is the strongest single claim the site makes, and a
-    hand-edited number reaching it is worse than a build that stops.
-    """
+class QCInvalid(ValueError):
+    """A QC table holds something the published tables cannot hold."""
 
 
 @dataclass(frozen=True)
-class Check:
-    """One of the ten checks, on one dataset."""
+class Leakage:
+    """One split compared with another, in both directions."""
 
-    name: str
-    flag: str | None
-
-    @property
-    def kind(self) -> str:
-        """`probe`, `integrity` or `leakage scan` -- the words VOCABULARY.md uses."""
-        if self.name in PROBE_CHECKS:
-            return "probe"
-        if self.name in INTEGRITY_CHECKS:
-            return "integrity"
-        return "leakage scan"
-
-    @property
-    def was_run(self) -> bool:
-        """False for a check with nothing to run on. See the module docstring."""
-        return self.flag is not None
+    against: str
+    flag: str
+    pct_found_in_against: float
+    pct_of_against_found: float
 
 
 @dataclass(frozen=True)
 class Panel:
-    """One dataset's row of the rollup, as the renderer reads it.
+    """What the QC measured on one split of one dataset."""
 
-    Every field is a column of the rollup; none is computed here. More fields than
-    the QC line prints, because the snapshot is read whole and validated whole —
-    `read()` recomputes the two summary columns against the ten flags beside them,
-    and it can only do that with all of them.
+    benchmark_id: str
+    split: str
+    flags: dict[str, str]
+    probe_aurocs: dict[str, dict[str, float]]
+    leakage: Leakage | None
 
-    What reaches a reader is quantities rather than a single chip, because a chip
-    would not carry information: the worst flag over the ten checks is `Warning` or
-    `Fail` on 88 of the 93 included datasets, and a badge reading `Fail` above
-    nearly every table is one a reader learns to skip. "GC content alone reaches
-    AUROC 0.909 here" is a sentence a reader can act on.
-    """
+    def strongest_probe(self, split: str | None = None) -> tuple[str, float] | None:
+        """The probe with the highest AUROC on a split, this panel's by default.
 
-    collection: str
-    dataset_name: str
-    overall_verdict: str
-    worst_class_flag: str
-    checks: tuple[Check, ...]
-    n_checks_failed: int
-    n_checks_warning: int
-    n_checks_unknown: int
-    n_checks_reported: int
-    n_checks_scored: int
-    strongest_probe: str | None
-    max_probe_auroc: float | None
-    max_probe_accuracy: float | None
-    max_leaked_test_pct: float | None
-    max_leaked_train_pct: float | None
-    worst_leakage_comparison: str | None
-    n_split_comparisons: int | None
-    probe_auroc_by_split: dict[str, float]
-
-    @property
-    def benchmark_id(self) -> str:
-        return f"{self.collection}:{self.dataset_name}"
-
-    @property
-    def class_checks(self) -> tuple[Check, ...]:
-        """The nine `evaluate-classes` runs, without the leakage scan."""
-        return tuple(check for check in self.checks if check.name != LEAKAGE_SCAN)
-
-    @property
-    def leakage_scan(self) -> Check:
-        """The tenth check, which is a different tool run against split pairs."""
-        return next(check for check in self.checks if check.name == LEAKAGE_SCAN)
-
-    def probe_auroc_on(self, split: str) -> float | None:
-        """The strongest probe's AUROC on one split, or `None` if it has none.
-
-        Seven datasets have no `test` measurement because the audit found no test
-        split to measure, and one has a `test_leftout` because it has two scoring
-        splits. `None` rather than a fall back to `max_probe_auroc`, which is the
-        maximum over every split: falling back would print a figure measured on
-        `train` under a table scored on `test`, which is `render.py`'s hardest
-        single obligation and is tested there.
+        Ties go to the probe the tool reports first, so the name is stable.
         """
-        return self.probe_auroc_by_split.get(split)
+        measured = self.probe_aurocs.get(split or self.split, {})
+        names = [name for name in PROBE_CHECKS if name in measured]
+        if not names:
+            return None
+        name = max(names, key=measured.__getitem__)
+        return name, measured[name]
+
+    @property
+    def worst_flag(self) -> str | None:
+        """The worst flag over the nine checks and the leakage comparison."""
+        leakage = [self.leakage.flag] if self.leakage else []
+        return worst_flag([*self.flags.values(), *leakage])
 
 
 def worst_flag(flags: Iterable[str | None]) -> str | None:
-    """The worst of `Pass`/`Warning`/`Fail`, ignoring `Unknown` and blanks.
-
-    `Unknown` is skipped rather than ranked, which is why `n_checks_unknown` is
-    rendered beside the worst flag rather than folded into it: "worst of what
-    scored, and how many did not" is two numbers because it is two facts.
-    """
+    """The worst of `Pass`/`Warning`/`Fail`, ignoring `Unknown` and blanks."""
     ranked = [flag for flag in flags if flag in _SEVERITY]
     if not ranked:
         return None
     return max(ranked, key=lambda flag: _SEVERITY[flag])
 
 
-def _optional_float(value: str, column: str, where: str) -> float | None:
-    if value == "":
-        return None
+def _flag(value: str, where: str) -> str:
+    if value not in FLAGS:
+        raise QCInvalid(f"{where}: flag {value!r} is not one of {', '.join(FLAGS)}")
+    return value
+
+
+def _percentage(value: str, where: str) -> float:
     try:
-        return float(value)
+        return float(value.strip().rstrip("%"))
     except ValueError as exc:
-        raise SnapshotInvalid(f"{where}.{column}: {value!r} is not a number") from exc
+        raise QCInvalid(f"{where}: {value!r} is not a percentage") from exc
 
 
-def _optional_int(value: str, column: str, where: str) -> int | None:
-    if value == "":
-        return None
-    try:
-        # The rollup writes these as floats -- `2.0` -- because one row is blank
-        # and pandas widened the column. The projection normalises it, and this
-        # accepts either so a re-projected snapshot and an older one both read.
-        number = float(value)
-    except ValueError as exc:
-        raise SnapshotInvalid(f"{where}.{column}: {value!r} is not a count") from exc
-    if number != int(number):
-        raise SnapshotInvalid(f"{where}.{column}: {value!r} is not a whole number")
-    return int(number)
+def read(classes: Path | str, splits: Path | str) -> dict[tuple[str, str], Panel]:
+    """Every split the QC measured, keyed `(benchmark ID, split)`."""
+    flags: dict[tuple[str, str], dict[str, str]] = defaultdict(dict)
+    probes: dict[str, dict[str, dict[str, float]]] = defaultdict(lambda: defaultdict(dict))
+    with Path(classes).open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            benchmark_id = f"{row['collection']}:{row['dataset_name']}"
+            where = f"{benchmark_id} [{row['split']}] {row['check']}"
+            if row["check"] not in CLASS_CHECKS:
+                raise QCInvalid(f"{where}: not one of the nine class-distribution checks")
+            flags[(benchmark_id, row["split"])][row["check"]] = _flag(row["flag"], where)
+            if row["check"] in PROBE_CHECKS and row["au_roc"]:
+                probes[benchmark_id][row["split"]][row["check"]] = float(row["au_roc"])
 
-
-def _panel(row: dict[str, str]) -> Panel:
-    where = f"{row['collection']}:{row['dataset_name']}"
-
-    checks = []
-    for name in CHECKS:
-        flag = row[f"flag: {name}"]
-        if flag not in FLAGS and flag != "":
-            raise SnapshotInvalid(
-                f"{where}: {name!r} is flagged {flag!r}, which is not one of "
-                f"{', '.join(FLAGS)}. The four flags are the tool's output and a "
-                f"fifth value means the snapshot was edited."
+    leakage: dict[tuple[str, str], Leakage] = {}
+    with Path(splits).open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            if row["check"] != LEAKAGE_CHECK:
+                continue
+            key = (f"{row['collection']}:{row['dataset_name']}", row["test_split"])
+            where = f"{key[0]} [{key[1]}] {LEAKAGE_CHECK}"
+            if key in leakage:
+                raise QCInvalid(f"{where}: compared more than once")
+            leakage[key] = Leakage(
+                against=row["train_split"],
+                flag=_flag(row["flag"], where),
+                pct_found_in_against=_percentage(row["percentage_of_leaked_queries"], where),
+                pct_of_against_found=_percentage(row["percentage_of_leaked_targets"], where),
             )
-        checks.append(Check(name=name, flag=flag or None))
-    checks = tuple(checks)
 
-    # Both summaries are recomputed rather than trusted. They are the two fields
-    # the site puts in front of a reader first, and the rollup states them, so an
-    # edit to a flag that left them alone would render a panel disagreeing with
-    # itself.
-    stated_overall = row["overall_verdict"]
-    recomputed = worst_flag(check.flag for check in checks)
-    if stated_overall != (recomputed or ""):
-        raise SnapshotInvalid(
-            f"{where}: overall_verdict is {stated_overall!r} but the worst of the "
-            f"ten flags is {recomputed!r}."
+    return {
+        key: Panel(
+            benchmark_id=key[0],
+            split=key[1],
+            flags=dict(flags.get(key, {})),
+            probe_aurocs={split: dict(values) for split, values in probes[key[0]].items()},
+            leakage=leakage.get(key),
         )
-    stated_class = row["worst_class_flag"]
-    recomputed_class = worst_flag(
-        check.flag for check in checks if check.name != LEAKAGE_SCAN
-    )
-    if stated_class != (recomputed_class or ""):
-        raise SnapshotInvalid(
-            f"{where}: worst_class_flag is {stated_class!r} but the worst of the "
-            f"nine class-distribution checks is {recomputed_class!r}."
-        )
-
-    probe_auroc_by_split = {}
-    for split in PROBE_SPLITS:
-        value = _optional_float(row[f"max_probe_auroc: {split}"], split, where)
-        if value is not None:
-            probe_auroc_by_split[split] = value
-
-    return Panel(
-        collection=row["collection"],
-        dataset_name=row["dataset_name"],
-        overall_verdict=stated_overall,
-        worst_class_flag=stated_class,
-        checks=checks,
-        n_checks_failed=_optional_int(row["n_checks_failed"], "n_checks_failed", where) or 0,
-        n_checks_warning=_optional_int(row["n_checks_warning"], "n_checks_warning", where) or 0,
-        n_checks_unknown=_optional_int(row["n_checks_unknown"], "n_checks_unknown", where) or 0,
-        n_checks_reported=_optional_int(row["n_checks_reported"], "n_checks_reported", where) or 0,
-        n_checks_scored=_optional_int(row["n_checks_scored"], "n_checks_scored", where) or 0,
-        strongest_probe=row["strongest_probe"] or None,
-        max_probe_auroc=_optional_float(row["max_probe_auroc"], "max_probe_auroc", where),
-        max_probe_accuracy=_optional_float(
-            row["max_probe_accuracy"], "max_probe_accuracy", where
-        ),
-        max_leaked_test_pct=_optional_float(
-            row["max_leaked_test_pct"], "max_leaked_test_pct", where
-        ),
-        max_leaked_train_pct=_optional_float(
-            row["max_leaked_train_pct"], "max_leaked_train_pct", where
-        ),
-        worst_leakage_comparison=row["worst_leakage_comparison"] or None,
-        n_split_comparisons=_optional_int(
-            row["n_split_comparisons"], "n_split_comparisons", where
-        ),
-        probe_auroc_by_split=probe_auroc_by_split,
-    )
-
-
-def read(path: Path | str = SNAPSHOT) -> dict[str, Panel]:
-    """Every panel in the snapshot, keyed by benchmark ID.
-
-    Takes a path rather than resolving package data, because the snapshot is a
-    repository file and not something the wheel carries -- see the module
-    docstring. `panels()` is the cached call for the committed one.
-    """
-    path = Path(path)
-    with path.open(encoding="utf-8", newline="") as handle:
-        reader = csv.DictReader(handle)
-        header = tuple(reader.fieldnames or ())
-        if header != SNAPSHOT_COLUMNS:
-            raise SnapshotInvalid(
-                f"{path.name}: unexpected columns. Regenerate it with "
-                f"scripts/regenerate_qc_snapshot.py rather than editing it; "
-                f"missing {sorted(set(SNAPSHOT_COLUMNS) - set(header))}, "
-                f"unexpected {sorted(set(header) - set(SNAPSHOT_COLUMNS))}."
-            )
-        panels: dict[str, Panel] = {}
-        for row in reader:
-            panel = _panel(row)
-            if panel.benchmark_id in panels:
-                raise SnapshotInvalid(
-                    f"{panel.benchmark_id} appears twice in {path.name}."
-                )
-            panels[panel.benchmark_id] = panel
-    if not panels:
-        raise SnapshotInvalid(f"{path.name} has a header and no rows.")
-    return panels
+        for key in sorted(set(flags) | set(leakage))
+    }
 
 
 @functools.lru_cache(maxsize=1)
-def panels() -> dict[str, Panel]:
-    """The committed snapshot, read once."""
-    return read(SNAPSHOT)
+def published() -> tuple[dict[tuple[str, str], Panel], str]:
+    """The published QC results and the Zenodo record they come from."""
+    classes, splits, record = truth.qc_tables()
+    return read(classes, splits), record
 
 
-@functools.lru_cache(maxsize=1)
-def provenance() -> dict:
-    """Where the snapshot came from: run label, source, date, digest.
-
-    A published QC line that cannot say which audit run produced it is not
-    reproducible, which is the same rule `results/README.md` states for a scored
-    row. The digest is of the upstream rollup, so a refresh that changes nothing
-    is visible as a refresh that changes nothing.
-    """
-    return json.loads(PROVENANCE.read_text(encoding="utf-8"))
-
-
-def project(rows: Sequence[dict[str, str]]) -> list[dict[str, str]]:
-    """The rollup's 42 columns, as the snapshot's 30.
-
-    Sorted by collection and dataset so a refresh is a diff of values rather than
-    a reshuffle, and `n_split_comparisons` normalised from `2.0` to `2`.
-    """
-    projected = []
-    for row in rows:
-        missing = [
-            source for source in _PROJECTION.values() if source not in row
-        ]
-        if missing:
-            raise SnapshotInvalid(
-                f"the rollup has no {', '.join(sorted(missing))}. The audit's "
-                f"output moved; read what changed before re-projecting."
-            )
-        out = {
-            column: row[source].strip() for column, source in _PROJECTION.items()
-        }
-        count = out["n_split_comparisons"]
-        if count:
-            out["n_split_comparisons"] = str(int(float(count)))
-        projected.append(out)
-    projected.sort(key=lambda row: (row["collection"], row["dataset_name"]))
-    return projected
-
-
-def snapshot_drift(
-    stated: Sequence[dict[str, str]], pinned: Sequence[dict[str, str]]
-) -> str | None:
-    """What moved between the upstream rollup and the committed snapshot.
-
-    Gained and lost datasets are reported apart from changed values, because they
-    are different events: the audit covering a dataset it did not cover is an
-    ingest, and a value moving on a dataset it already covered is a re-run.
-    """
-    ours = {(row["collection"], row["dataset_name"]): row for row in pinned}
-    theirs = {(row["collection"], row["dataset_name"]): row for row in stated}
-
-    gained = sorted(theirs.keys() - ours.keys())
-    lost = sorted(ours.keys() - theirs.keys())
-    moved = []
-    for key in sorted(ours.keys() & theirs.keys()):
-        for column in SNAPSHOT_COLUMNS:
-            if ours[key][column] != theirs[key][column]:
-                moved.append(
-                    f"{key[0]}:{key[1]}.{column}: snapshot {ours[key][column]!r}, "
-                    f"the run says {theirs[key][column]!r}"
-                )
-
-    parts = []
-    if gained:
-        parts.append(
-            f"{len(gained)} dataset(s) the snapshot does not have: "
-            + ", ".join(f"{c}:{d}" for c, d in gained[:5])
-        )
-    if lost:
-        parts.append(
-            f"{len(lost)} dataset(s) the run no longer has: "
-            + ", ".join(f"{c}:{d}" for c, d in lost[:5])
-        )
-    if moved:
-        parts.append(
-            f"{len(moved)} value(s) moved:\n  " + "\n  ".join(moved[:20])
-            + (f"\n  ... and {len(moved) - 20} more" if len(moved) > 20 else "")
-        )
-    return "; ".join(parts) if parts else None
+def record_url(record: str) -> str:
+    """The DOI link of a Zenodo record."""
+    return f"https://doi.org/10.5281/zenodo.{record}"
