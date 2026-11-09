@@ -5,12 +5,10 @@ reads two kinds of file, `submission.yaml` and gzipped `id,prediction` CSV, and
 that is the whole security model of this format. It is worth more than any feature
 that would erode it, so predictions are never notebooks, containers or weights.
 
-**Submissions are not open yet.** The route below works and is tested: the eleven
-directories under `submissions/` came through it, a maintainer random baseline with
-one entry per table. It starts accepting entries from anyone else when the corpus is
-fetchable by the person reading a score. Until then a number computed here cannot be
-reproduced by you and this project does not publish those — which is why those eleven
-directories are committed and not one of their scores is in [RESULTS.md](RESULTS.md).
+**A submission is one method evaluated on the whole Core Set.** One directory, and
+in it one prediction file per run, each holding a prediction for every ID of every
+Core Set scoring split. The maintainer random baseline under `submissions/` came
+through exactly this route.
 
 ## The route
 
@@ -20,7 +18,7 @@ directories are committed and not one of their scores is in [RESULTS.md](RESULTS
    hyphenated method name:
 
    ```
-   submissions/2026-09-03-kmer-logreg/
+   submissions/2026-11-12-kmer-logreg/
    ├── submission.yaml
    └── predictions/
        ├── run_0.csv.gz
@@ -39,12 +37,31 @@ directories are committed and not one of their scores is in [RESULTS.md](RESULTS
    format is shaped this way is in [schemas/README.md](schemas/README.md).
 
 4. **Write the predictions.** One gzipped CSV per run, `run_0.csv.gz` upward,
-   numbered contiguously:
+   numbered contiguously, each covering every Core Set scoring split:
 
    ```
    id,prediction
-   GUE_v2:transcription_factor_prediction_mouse_2:v1:test:0000000,0.0412
-   GUE_v2:transcription_factor_prediction_mouse_2:v1:test:0000001,0.9931
+   GUE_v2:transcription_factor_prediction_mouse_4:v1:test:0000000,0.0412
+   GUE_v2:transcription_factor_prediction_mouse_4:v1:test:0000001,0.9931
+   ...
+   BEACON:CRISPROnTarget:v1:test:0000415,0.3307
+   ...
+   miRBench:AGO2_eCLIP_Manakov2022:v1:test_leftout:0020053,0.7741
+   ```
+
+   Every sequence ID names its collection, dataset, version and split, so the rows
+   need no other column and may come in any order. The rows to predict come from
+   [`genomic-benchmarks-data`](https://github.com/genomic-benchmarks/genomic-benchmarks-data),
+   which serves each split with its `id` column:
+
+   ```python
+   import genomic_benchmarks_data as gbd
+
+   for collection, datasets in gbd.list_datasets(core_set=True).items():
+       for dataset_name in datasets:
+           info = gbd.get_dataset_info(collection, dataset_name)
+           for split in info["scoring_splits"]:
+               rows = gbd.load_dataset(collection, dataset_name, split)  # id, sequence(s), label
    ```
 
    The column is `prediction` rather than `score` because it carries a class score
@@ -53,13 +70,13 @@ directories are committed and not one of their scores is in [RESULTS.md](RESULTS
    columns are ignored rather than rejected — a richer file is a valid file, and
    only a missing `id` or `prediction` is a failure.
 
-   Your IDs must be **exactly** the scoring split's ID set, no extras and none
-   missing. They are regenerated positionally from a pinned row count, so you can
-   check this yourself with no network and no corpus:
+   Each file's IDs must be **exactly** the Core Set scoring splits' ID sets: every
+   split covered, no extras, none missing. They are regenerated positionally from
+   pinned row counts, so you can check this yourself with no network and no corpus:
 
    ```
    pip install -e .
-   gb-leaderboard validate submissions/2026-09-04-random-baseline-beacon-crisprontarget-test
+   gb-leaderboard validate submissions/2026-11-09-random-baseline
    ```
 
    That path is a real directory — the maintainer baseline — so the command runs
@@ -75,26 +92,26 @@ directories are committed and not one of their scores is in [RESULTS.md](RESULTS
    [RESULTS.md](RESULTS.md) and the table in the README, and both are committed.
    Nobody publishes anything by hand.
 
-Scoring happens on merge rather than on the pull request, and not only because of
-the credential: scoring on every push would download a split of up to 324,171 rows
-each time. Merge is where that cost is paid once.
+Scoring happens on merge rather than on the pull request: scoring on every push
+would download every scoring split, the largest 324,171 rows, each time. Merge is
+where that cost is paid once.
 
-## Which benchmarks accept submissions
+## Which benchmarks a submission covers
 
-The ten Core Set benchmarks — the datasets `genomic-benchmarks-qc` flagged no
-`Fail` on, then selected for coverage at no more than two per collection. They are
-listed in [RESULTS.md](RESULTS.md), and a benchmark with no table there is not one
-you can submit to.
+All nine Core Set benchmarks, the datasets `genomic-benchmarks-data` marks
+`core_set`: those `genomic-benchmarks-qc` flagged no `Fail` on, then selected to
+span the corpus. They are listed in [RESULTS.md](RESULTS.md), ten tables for nine
+benchmarks because `miRBench:AGO2_eCLIP_Manakov2022` is scored on both `test` and
+`test_leftout`.
 
-The other 83 included datasets are catalogued with their QC panel in
-`genomic-benchmarks-audit`. The validator names one of them as such rather than as
-unknown, because "not scored" and "not a benchmark" are different answers.
+**Every submission covers all of them.** A method that cannot be run on one of the
+nine cannot be submitted, and that is deliberate: a method that appears only on the
+benchmarks it does well on is selective reporting, and the tables would no longer
+compare like with like.
 
-One of the ten needs a different first step.
-`nucleotide_benchmarks:splice_sites_donors` is licensed CC BY-NC-SA 4.0 and the
-licensor declined republication, so this project hosts no copy: obtain the rows
-from the source the collection names, and verification is by `split_hash` rather
-than by us serving you the split.
+The QC results for the other 84 datasets are [on Zenodo](https://doi.org/10.5281/zenodo.22288543) with the rest. Rows
+for one of them are refused by name rather than as unknown, because "not scored"
+and "not a benchmark" are different answers.
 
 ## What a submission has to disclose, and why
 
@@ -118,7 +135,7 @@ sense, already seen the test set. That cannot be solved, only made visible, and
 worth reading: "pretrained on human, evaluated on cassava" is a different claim
 from the same model on a human promoter set.
 
-`none` is a real and respectable answer. A model fitted only on the benchmark's own
+`none` is a real and respectable answer. A model fitted only on each benchmark's own
 train split should say so.
 
 ### Some of the corpus is ours
@@ -136,7 +153,7 @@ credit the collection that built it as well as this project.
 ## What the line above each table claims
 
 Every table in [RESULTS.md](RESULTS.md) carries what `genomic-benchmarks-qc`
-measured about that dataset. Six sentences on how to read it, because a reader who
+measured on the split it scores. Six sentences on how to read it, because a reader who
 sees `Fail` above a table will ask whether the dataset is bad and deserves the
 honest answer rather than an inference:
 
@@ -159,9 +176,9 @@ honest answer rather than an inference:
    with respect to everything the checks do not measure. The launch set is called
    the Core Set for exactly this reason, and not something warmer.
 
-The per-check detail and the full report for each dataset are
-`genomic-benchmarks-audit`'s to publish. `VOCABULARY.md` is the convention all of
-this copy is bound by.
+The per-check results and a report for every dataset are in the
+[QC record on Zenodo](https://doi.org/10.5281/zenodo.22288543), which each table links. `VOCABULARY.md` is the
+convention all of this copy is bound by.
 
 ## Rules
 
@@ -169,10 +186,11 @@ this copy is bound by.
 results do not move. A revised method is a new entry with its own date, and the old
 row stays where it is under the version it was computed on.
 
-**One public metric per task type**, so any two entries on a benchmark are directly
-comparable: AUROC for binary classification, Spearman ρ for regression. Secondary
-metrics are computed and stored for every submission whether or not a table renders
-them.
+**One public metric per benchmark**, the `scoring_metric` `genomic-benchmarks-data`
+states for the dataset, so any two entries on a benchmark are directly comparable:
+today average precision for binary classification and Spearman ρ for regression.
+Secondary metrics, AUROC among them, are computed and stored for every submission
+whether or not a table renders them.
 
 **Seeds are not required.** Requiring three would exclude exactly the expensive
 fine-tuned genomic-LM submissions this leaderboard most wants to see. One run is a
@@ -194,8 +212,8 @@ written up.
 existing results over: the rows are the same rows and the IDs do not move. A major
 bump regenerates every ID from zero, so results computed on the previous version
 cannot be compared with the new ones and the table is archived under the version it
-belongs to. `validate` refuses a submission declaring a major version the corpus is
-not frozen at.
+belongs to. The major version is part of every sequence ID, and `validate` refuses
+IDs carrying a version the corpus is not frozen at.
 
 ## Why your dataset might not be in the corpus
 
