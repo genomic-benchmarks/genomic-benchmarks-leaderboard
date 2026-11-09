@@ -88,8 +88,9 @@ found is outside the scored nine.
 One public metric per benchmark, the `scoring_metric` `genomic-benchmarks-data`
 states for the dataset, so any two entries on a benchmark are directly comparable:
 today **average precision** for binary classification and **Spearman ρ** for
-regression. Secondary metrics, AUROC among them, are computed and stored for every
-submission, whether or not the table renders them.
+regression. Secondary metrics are computed and stored for every submission, and a
+classification table also shows each entry's AUROC, in the same units as the probe
+AUROC in the QC line above it.
 
 ## The tables
 

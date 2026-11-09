@@ -47,6 +47,7 @@ def an_entry(**overrides) -> dict:
             "draws": 2000,
         },
         "runs": 1,
+        "secondary": {"auroc": 0.7911, "accuracy": 0.7},
         "truth_source": "package",
     }
     row.update(overrides)
@@ -283,8 +284,35 @@ def test_each_table_names_the_package_s_metric():
     assert "| # | Method | Spearman ρ |" in markdown
 
 
-def test_every_metric_the_package_can_name_has_a_name_here():
-    assert set(benchmarks.SCORING_METRICS.values()) <= set(render.COPY["metric_names"])
+def test_a_classification_table_shows_auroc_after_the_interval():
+    """In the probe's units, beside the public metric and never the sort key."""
+    document = {
+        "schema_version": 1,
+        "results": [
+            an_entry(submission="2026-09-01-high-auroc", method_name="high auroc",
+                     public_value=0.6, secondary={"auroc": 0.95}),
+            an_entry(submission="2026-09-02-high-ap", method_name="high ap",
+                     public_value=0.9, secondary={"auroc": 0.55}),
+            an_entry(submission="2026-09-03-no-auroc", method_name="no auroc",
+                     public_value=0.5, secondary={}),
+            an_entry(benchmark_id="mRNABench:rnahl-human", public_metric="spearman",
+                     secondary={"pearson": 0.5}),
+        ],
+    }
+    markdown = render.results_markdown(document)
+    assert f"| # | Method | Average precision | {metrics.CI_LABEL} | AUROC | Runs |" in markdown
+    assert f"| # | Method | Spearman ρ | {metrics.CI_LABEL} | Runs |" in markdown
+    assert "| 1 | high ap | 0.9000 | 0.7801–0.8402 | 0.5500 | 1 |" in markdown
+    assert "| 2 | high auroc | 0.6000 | 0.7801–0.8402 | 0.9500 | 1 |" in markdown
+    assert "| 3 | no auroc | 0.5000 | 0.7801–0.8402 | n/a | 1 |" in markdown
+
+
+def test_every_metric_a_table_can_show_has_a_name_here():
+    shown = {name for names in render.TABLE_SECONDARY.values() for name in names}
+    named = set(render.COPY["metric_names"])
+    assert set(benchmarks.SCORING_METRICS.values()) | shown <= named
+    for task, names in render.TABLE_SECONDARY.items():
+        assert set(names) <= set(benchmarks.METRICS[task])
 
 
 # --- the notes -------------------------------------------------------------

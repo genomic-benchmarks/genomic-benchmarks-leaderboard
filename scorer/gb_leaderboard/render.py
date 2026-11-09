@@ -53,6 +53,11 @@ README_MD = REPO / "README.md"
 BEGIN = "<!-- results:begin -->"
 END = "<!-- results:end -->"
 
+# The secondary metrics a table shows after its interval, by task. AUROC on a
+# classification table, so an entry reads in the units of the probe AUROC in the
+# QC line above it.
+TABLE_SECONDARY = {"binary_classification": ("auroc",)}
+
 # Every reader-facing sentence, in one block. See the module docstring.
 #
 # `{placeholders}` are filled by this module and a placeholder with no value
@@ -92,8 +97,8 @@ COPY = {
         "the split the table scores. Every separability number in it is a lower "
         "bound on what a learned model could recover, so it is a floor a "
         "submission has to beat rather than a caveat to skip. The probe figures "
-        "are AUROC, which every classification entry also has among its "
-        "secondary metrics in `results/results.json`.",
+        "are AUROC, so a classification table also shows each entry's AUROC, "
+        "beside the public metric and never as the sort key.",
     ],
     "tables_heading": "The tables",
     "facts": "{task} · {train_rows} train rows · scored on `{split}` ({split_rows} rows) · dataset version {version}",
@@ -102,8 +107,9 @@ COPY = {
         "binary_classification": "Binary classification",
         "regression": "Regression",
     },
-    # Every metric `benchmarks.SCORING_METRICS` can make public, by name.
-    "metric_names": {"auprc": "Average precision", "spearman": "Spearman ρ"},
+    # Every metric a table can name: the ones `benchmarks.SCORING_METRICS` can
+    # make public, and the ones in `TABLE_SECONDARY`.
+    "metric_names": {"auprc": "Average precision", "spearman": "Spearman ρ", "auroc": "AUROC"},
     "submission_types": {
         "maintainer_baseline": "maintainer baseline",
         "community": "community",
@@ -395,12 +401,20 @@ def _table(section: dict) -> list[str]:
     Entries are ranked on the public metric, descending, and the rank is a row
     number. Ties keep the order `results.json` had them in, which is by submission
     directory: an arbitrary but stable tiebreak, so two entries at the same value
-    do not swap places between two renders.
+    do not swap places between two renders. The `TABLE_SECONDARY` columns follow
+    the interval and are never the sort key.
     """
     benchmark = section["benchmark"]
     metric = COPY["metric_names"][benchmark.public_metric]
     if not section["entries"]:
         return [COPY["empty_table"]]
+
+    shown = [
+        name
+        for name in TABLE_SECONDARY.get(benchmark.task, ())
+        if name != benchmark.public_metric
+    ]
+    after_interval = COPY["columns"].index("{ci_label}") + 1
 
     ranked = sorted(
         section["entries"],
@@ -412,28 +426,30 @@ def _table(section: dict) -> list[str]:
         else column
         for column in COPY["columns"]
     ]
+    header[after_interval:after_interval] = [COPY["metric_names"][name] for name in shown]
     lines = [
         "| " + " | ".join(header) + " |",
         "|" + "|".join("---" for _ in header) + "|",
     ]
     for rank, row in enumerate(ranked, start=1):
-        interval = row["confidence_interval"]
-        lines.append(
-            "| "
-            + " | ".join(
-                [
-                    str(rank),
-                    row["method_name"],
-                    "n/a" if row["public_value"] is None else _number(row["public_value"], 4),
-                    _interval(interval),
-                    str(row["runs"]),
-                    COPY["submission_types"][row["submission_type"]],
-                    row["submitted"],
-                ]
-            )
-            + " |"
-        )
+        cells = [
+            str(rank),
+            row["method_name"],
+            _value(row["public_value"]),
+            _interval(row["confidence_interval"]),
+            str(row["runs"]),
+            COPY["submission_types"][row["submission_type"]],
+            row["submitted"],
+        ]
+        cells[after_interval:after_interval] = [
+            _value(row["secondary"].get(name)) for name in shown
+        ]
+        lines.append("| " + " | ".join(cells) + " |")
     return lines
+
+
+def _value(value: float | None) -> str:
+    return "n/a" if value is None else _number(value, 4)
 
 
 def _ci_label(rows: list[dict]) -> str:
