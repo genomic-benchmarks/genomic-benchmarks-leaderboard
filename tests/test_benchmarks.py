@@ -13,6 +13,8 @@ should not name a number the corpus decides.
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from gb_leaderboard import benchmarks
@@ -52,6 +54,11 @@ def test_a_regression_benchmark_has_no_positive_label():
         benchmarks.get("BEACON:MeanRibosomeLoading").positive_label
 
 
+def test_the_positive_label_is_the_package_s():
+    """Including where the class names do not say which class is positive."""
+    assert benchmarks.get("genomic-benchmarks:demo_coding_vs_intergenomic_seqs").positive_label == "1"
+
+
 def test_normalize_task_absorbs_the_capitalisation_that_bit_twenty_datasets():
     assert benchmarks.normalize_task("Binary classification") == "binary_classification"
     assert benchmarks.normalize_task("Binary Classification") == "binary_classification"
@@ -59,9 +66,17 @@ def test_normalize_task_absorbs_the_capitalisation_that_bit_twenty_datasets():
         benchmarks.normalize_task("Ranking")
 
 
-def test_public_metric_is_derived_not_stored():
-    assert benchmarks.get("GUE_v2:epigenetic_marks_prediction_H3K4me3").public_metric == "auroc"
+def test_the_public_metric_is_the_package_s_scoring_metric():
+    assert benchmarks.get("GUE_v2:epigenetic_marks_prediction_H3K4me3").public_metric == "auprc"
     assert benchmarks.get("mRNABench:rnahl-human").public_metric == "spearman"
+
+
+def test_a_scoring_metric_the_scorer_does_not_know_stops_the_build():
+    benchmark = benchmarks.get("mRNABench:rnahl-human")
+    with pytest.raises(ValueError, match="not one the scorer knows"):
+        dataclasses.replace(benchmark, stated_scoring_metric="Kendall tau").public_metric
+    with pytest.raises(ValueError, match="not a metric for regression"):
+        dataclasses.replace(benchmark, stated_scoring_metric="Average precision score").public_metric
 
 
 def _split(redistribution: str) -> benchmarks.Split:
@@ -106,9 +121,8 @@ def test_every_benchmark_resolves_what_scoring_needs():
 
     Whatever the pin holds, the scorer reads three things off every entry, and each
     has a route that raises rather than guessing. `positive_label` is the one that
-    matters: a binary benchmark whose classes are `sensitive` and `resistant` must
-    stop the build, and if `leaderboard.toml` lost one of the recorded choices
-    nothing else here would notice.
+    matters: a binary benchmark the package states no positive class for must stop
+    the build rather than score whichever class sorts first.
     """
     for benchmark in benchmarks.registry().values():
         assert benchmark.task in benchmarks.IN_SCOPE_TASKS, benchmark.benchmark_id
@@ -134,7 +148,7 @@ def test_the_launch_set_is_the_pin_and_every_member_resolves():
 
     What is asserted is that reading it cannot go quietly wrong: every benchmark
     it names exists in the registry, no benchmark is named twice, and the order
-    survives the read. Whether those are the right ten is not a question this
+    is alphabetical. Whether those are the right nine is not a question this
     repository can answer, and `test_contract.py` is where it is asked of the
     package that can.
     """
@@ -144,22 +158,20 @@ def test_the_launch_set_is_the_pin_and_every_member_resolves():
     for benchmark_id in launch:
         assert benchmarks.get(benchmark_id).benchmark_id == benchmark_id
     assert launch == benchmarks._read_core_set()
+    assert list(launch) == sorted(launch, key=str.casefold)
 
 
 def test_a_hand_edited_core_set_pin_is_refused(monkeypatch):
-    """A duplicated rank would otherwise drop a benchmark on a sort.
-
-    The pin is regenerated, never edited, so the shapes that only a hand can
-    produce are the ones worth refusing: ranks that are not 1..N, and the same
-    benchmark twice.
+    """The pin is regenerated, never edited, so the shape that only a hand can
+    produce is the one worth refusing: the same benchmark twice.
     """
     def edited(name: str) -> str:
         if name != "core_set.csv":
             raise AssertionError(name)
         return (
-            "selection_rank,collection,dataset_name\n"
-            "1,BEACON,CRISPROnTarget\n"
-            "1,BEACON,MeanRibosomeLoading\n"
+            "collection,dataset_name\n"
+            "BEACON,CRISPROnTarget\n"
+            "BEACON,CRISPROnTarget\n"
         )
 
     monkeypatch.setattr(benchmarks, "_data_file", edited)

@@ -11,17 +11,16 @@ This package holds no ground truth and no benchmark data. Everything it knows ab
 benchmark it learns through two things and nothing else:
 
 - `gb_leaderboard.benchmarks`, the pinned registry of the 93 benchmark identifiers,
-  their splits and their licence tiers, plus this repository's own decisions about
-  what is scored. Offline, and small enough to commit.
+  their splits, licence tiers, positive labels and scoring splits, all copied from
+  what `genomic-benchmarks-data` states. Offline, and small enough to commit.
 - `gb_leaderboard.truth`, the only module in the package that imports
   `genomic_benchmarks_data`. That keeps the surface the two repositories have to
   agree on one file long, and it is where the gap between `CONTRACT.md` section 6
   and the API the package actually exposes is recorded.
 
-One thing it reads that is not package data: `gb_leaderboard.qc` takes a path to
-`qc/dataset_level_summary.csv`, the pinned rollup of one audit run. It is a
-repository file rather than something the wheel carries, because the scorer never
-reads it -- only the renderer does, for the line above each table.
+The renderer also reads the QC results published on Zenodo, fetched through the same
+package by `gb_leaderboard.qc`, for the line above each table. The scorer never
+reads them.
 """
 
 # The scorer's own version. It is recorded in every result row it writes (CONTRACT.md
