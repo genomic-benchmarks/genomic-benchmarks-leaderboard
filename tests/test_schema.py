@@ -1,4 +1,4 @@
-"""`schemas/submission.schema.json` — step 2.3.
+"""`schemas/submission.schema.json`.
 
 Tests of the schema document itself, using `jsonschema` directly rather than going
 through the validator, so a failure here is a failure of the schema and not of the
@@ -36,8 +36,6 @@ def test_the_worked_example_passes(validator):
 @pytest.mark.parametrize(
     "field",
     [
-        "benchmark_id",
-        "dataset_version",
         "data_package_version",
         "method_name",
         "authors",
@@ -55,16 +53,10 @@ def test_every_required_field_is_actually_required(validator, field):
     assert errors(validator, a_submission(**{field: ABSENT}))
 
 
-@pytest.mark.parametrize("field", ["paper_url", "scoring_split", "seeds", "notes"])
+@pytest.mark.parametrize("field", ["paper_url", "seeds", "notes"])
 def test_the_optional_fields_are_optional(validator, field):
     assert field not in a_submission()
     assert errors(validator, a_submission()) == []
-
-
-def test_both_versions_are_required_not_either(validator):
-    """The pair is what answers `why do these two results differ`."""
-    assert errors(validator, a_submission(dataset_version=ABSENT))
-    assert errors(validator, a_submission(data_package_version=ABSENT))
 
 
 def test_a_typo_in_a_field_name_fails_rather_than_being_dropped(validator):
@@ -73,13 +65,17 @@ def test_a_typo_in_a_field_name_fails_rather_than_being_dropped(validator):
     assert any("paper_urls" in message for message in errors(validator, document))
 
 
-def test_benchmark_id_must_have_exactly_two_colon_separated_fields(validator):
-    assert errors(validator, a_submission(benchmark_id="human_ocr_ensembl"))
-    assert errors(
-        validator,
-        a_submission(benchmark_id="genomic-benchmarks:human_ocr_ensembl:v1"),
-    )
-    assert errors(validator, a_submission(benchmark_id=""))
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("benchmark_id", "BEACON:CRISPROnTarget"),
+        ("scoring_split", "test"),
+        ("dataset_version", "v1"),
+    ],
+)
+def test_a_per_benchmark_field_is_refused(validator, field, value):
+    """A submission covers the whole Core Set, so it names no benchmark or split."""
+    assert any(field in message for message in errors(validator, a_submission(**{field: value})))
 
 
 def test_score_scale_is_the_two_values_that_decide_the_secondaries(validator):
@@ -113,7 +109,7 @@ def test_pretraining_corpus_cannot_be_left_blank_to_avoid_answering(validator):
 
 
 def test_training_data_cannot_be_left_blank_either(validator):
-    """The one benchmark with no train split is why this is required at all."""
+    """`none` is an answer for an evaluation-only submission; the empty string is not."""
     assert errors(validator, a_submission(training_data="none — evaluation only")) == []
     assert errors(validator, a_submission(training_data=""))
 
@@ -125,13 +121,6 @@ def test_contact_must_look_like_an_address(validator):
 def test_urls_must_be_http(validator):
     assert errors(validator, a_submission(code_url="git@github.com:example/x.git"))
     assert errors(validator, a_submission(code_url="example.org/x"))
-
-
-def test_dataset_version_is_a_v_number(validator):
-    assert errors(validator, a_submission(dataset_version="v1")) == []
-    assert errors(validator, a_submission(dataset_version="v1.2")) == []
-    assert errors(validator, a_submission(dataset_version="1"))
-    assert errors(validator, a_submission(dataset_version="latest"))
 
 
 def test_authors_must_not_be_an_empty_list(validator):
@@ -146,9 +135,9 @@ def test_the_worked_example_is_valid(validator):
     checks. Written out in prose it would go stale the first time a field moved,
     and the contributor who copied it would find out from the validator.
 
-    It exercises the optional fields too -- `scoring_split`, `paper_url`, `seeds`
-    and `notes` -- so an example that shows every field is also an example that
-    proves every field is accepted together.
+    It exercises the optional fields too -- `paper_url`, `seeds` and `notes` -- so
+    an example that shows every field is also an example that proves every field
+    is accepted together.
     """
     import yaml
 

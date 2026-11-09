@@ -1,23 +1,13 @@
 """The metrics, and the interval around the one that gets published.
 
-`CONTRACT.md` section 1 fixes one public metric per task type — AUROC for binary
-classification, Spearman rho for regression — so any two entries on a benchmark are
-directly comparable. AUROC because it is threshold-free and is the statistic
-`genomic-benchmarks-qc` reports, so the QC panel and the table above it speak the
-same units. Spearman because it is rank-based and so needs no agreement on output
-scale: target ranges across the corpus vary by orders of magnitude, and a submitter
-predicting log-expression where raw values were expected earns a catastrophic MSE
-and a fine Spearman.
+One public metric per benchmark, the `scoring_metric` `genomic-benchmarks-data`
+states for the dataset (`Benchmark.public_metric`), so any two entries on a
+benchmark are directly comparable. Every function here that computes it takes it
+as `metric` and has no default, so nothing falls back to a choice of its own.
 
-**Most of this is not new code.** `workflows/qc_baseline/bin/metrics.py` in
-`GenBench2_paper` computes the same statistics and its output is validated: every
-recomputed feature reproduces the AUROC the QC run published, 4,028 of them on
-`human_ocr_ensembl` alone, failing past 0.001. So the implementations here are
-deliberately identical to that module's — the same `sklearn` calls on the same
-conventions, the same 2,000 bootstrap draws stratified within class, the same
-percentile interval at 2.5 and 97.5 — which is what lets the scorer be checked
-against `runs/qc_baseline/published/tables/baseline_results.csv` offline, before
-anything is published.
+**Reference implementations.** Every metric is the `sklearn` or `scipy` call, and
+the interval is 2,000 bootstrap draws stratified within class, read as a percentile
+interval at 2.5 and 97.5.
 
 Three properties are built in here rather than added later:
 
@@ -45,8 +35,7 @@ import numpy as np
 
 # 2,000 draws, not 10,000. The interval is reported at two decimals and the
 # smallest scoring split in the corpus is 212 sequences, so the draw count stops
-# mattering long before 10,000. The same number `qc_baseline` used, so the two sets
-# of intervals are the same kind of object.
+# mattering long before 10,000.
 N_BOOTSTRAP = 2000
 
 # Fixed, and part of the published record. Changing it changes every interval.
@@ -246,7 +235,9 @@ FUNCTIONS = {
 }
 
 
-def compute(task: str, truth, predictions, *, score_scale: str) -> tuple[dict, dict]:
+def compute(
+    task: str, truth, predictions, *, score_scale: str, public: str
+) -> tuple[dict, dict]:
     """The secondary metrics for `task`, and the ones deliberately not computed.
 
     Returns `(values, skipped)`. `skipped` maps a metric name to the reason, so a
@@ -254,9 +245,9 @@ def compute(task: str, truth, predictions, *, score_scale: str) -> tuple[dict, d
     has to guess at — and so the site can say why a column is empty for one entry
     and full for the next.
 
-    The public metric is not in either dict. It is one number per row, it is what
-    the table sorts on, and `score` carries it as `public_value`; repeating it here
-    would put AUROC in two fields of every classification row and invite them to
+    The public metric, `public`, is not in either dict. It is one number per row,
+    it is what the table sorts on, and `score` carries it as `public_value`;
+    repeating it here would put it in two fields of every row and invite them to
     disagree.
     """
     from . import benchmarks
@@ -264,7 +255,9 @@ def compute(task: str, truth, predictions, *, score_scale: str) -> tuple[dict, d
     functions = FUNCTIONS[task]
     values: dict[str, float] = {}
     skipped: dict[str, str] = {}
-    for name in benchmarks.SECONDARY_METRICS[task]:
+    for name in benchmarks.METRICS[task]:
+        if name == public:
+            continue
         if score_scale != "probability" and name in benchmarks.CALIBRATION_SENSITIVE:
             skipped[name] = (
                 "not computed: score_scale is "
@@ -276,11 +269,9 @@ def compute(task: str, truth, predictions, *, score_scale: str) -> tuple[dict, d
     return values, skipped
 
 
-def public_value(task: str, truth, predictions) -> float:
-    """The one metric that gets published for this task."""
-    from . import benchmarks
-
-    return FUNCTIONS[task][benchmarks.PUBLIC_METRIC[task]](truth, predictions)
+def public_value(task: str, truth, predictions, *, metric: str) -> float:
+    """The published metric, `metric`, on one run."""
+    return FUNCTIONS[task][metric](truth, predictions)
 
 
 # ---------------------------------------------------------------------------
@@ -291,15 +282,10 @@ def public_value(task: str, truth, predictions) -> float:
 def draw_indices(task: str, truth, draws: int = N_BOOTSTRAP, seed: int = BOOTSTRAP_SEED):
     """The row indices of each bootstrap draw, one array of shape (n,) at a time.
 
-    **Drawn one row at a time rather than as one vectorised call**, which looks
-    like a pessimisation and is not. It is the order `qc_baseline` consumes the
-    generator in, and consuming it in that order is what makes the interval this
-    yields the *same* interval that run published rather than a statistically
-    equivalent one. Checked: on `GUE_v2:transcription_factor_prediction_mouse_2`
-    test this reproduces `auroc_lo` 0.8277782941701368 and `auroc_hi`
-    0.9011377156454492 from `baseline_results.csv` exactly, where the vectorised
-    form gives 0.8246 and 0.9015. Both are honest intervals; only one of them lets
-    a leaderboard row and a manuscript figure be compared without a caveat.
+    **Drawn one draw at a time rather than as one vectorised call**, positives
+    then negatives. The order is part of the published record: a vectorised draw
+    is statistically equivalent and numerically different, so changing the order
+    would move every published interval. `tests/test_metrics.py` pins it.
 
     **Yielded rather than stacked into one (draws, n) array**, which is the same
     numbers in the same order and is not a detail on the largest split. 2000 draws
@@ -316,8 +302,9 @@ def draw_indices(task: str, truth, draws: int = N_BOOTSTRAP, seed: int = BOOTSTR
     holds the property rather than a shared array. A caller that stacks these back
     up to get random access has reintroduced the 5.2 GB.
 
-    A single-class split yields nothing at all: there is no AUROC to resample, and
-    a caller distinguishes that from every draw coming back non-finite.
+    A single-class split yields nothing at all: there is no classification metric
+    to resample, and a caller distinguishes that from every draw coming back
+    non-finite.
     """
     truth = np.asarray(truth)
     rng = np.random.default_rng(seed)
@@ -344,10 +331,11 @@ def bootstrap(
     truth,
     predictions,
     *,
+    metric: str,
     draws: int = N_BOOTSTRAP,
     seed: int = BOOTSTRAP_SEED,
 ) -> Interval:
-    """A percentile interval for the public metric, resampling scoring-split rows.
+    """A percentile interval for `metric`, resampling scoring-split rows.
 
     `predictions` may be one run's predictions or a list of several. With several,
     the statistic resampled is the mean of the per-run metric — the same statistic
@@ -357,10 +345,7 @@ def bootstrap(
     truth = np.asarray(truth)
     runs = _as_runs(predictions)
 
-    metric = FUNCTIONS[task]
-    from . import benchmarks
-
-    function = metric[benchmarks.PUBLIC_METRIC[task]]
+    function = FUNCTIONS[task][metric]
 
     # Appended rather than written into a preallocated array of length `draws`:
     # the generator is what decides how many draws there are, and on a
@@ -390,6 +375,7 @@ def paired_bootstrap(
     predictions_a,
     predictions_b,
     *,
+    metric: str,
     draws: int = N_BOOTSTRAP,
     seed: int = BOOTSTRAP_SEED,
 ) -> dict:
@@ -408,9 +394,7 @@ def paired_bootstrap(
     runs_a = _as_runs(predictions_a)
     runs_b = _as_runs(predictions_b)
 
-    from . import benchmarks
-
-    function = FUNCTIONS[task][benchmarks.PUBLIC_METRIC[task]]
+    function = FUNCTIONS[task][metric]
 
     # Both entries are scored inside the loop on the draw in hand, which is what
     # "paired" means here and is the whole reason this function exists rather than

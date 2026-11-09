@@ -1,32 +1,24 @@
-"""`gb-leaderboard score` — step 2.5.
+"""`gb-leaderboard score`: a validated submission becomes one result row per scoring split.
 
-Takes a submission that has already passed 2.4, resolves the benchmark at an
-explicit version and scoring split, joins the predictions to the truth **on the
-ID**, and computes the public and secondary metrics for the declared task type with
-a bootstrap interval on the published one.
-
-Four properties, built in now rather than retrofitted:
+For each Core Set scoring split, loads the truth, joins the predictions to it **on
+the ID**, and computes the public metric the data package states for the dataset,
+with a bootstrap interval, and the task type's secondary metrics.
 
 **Deterministic** given the same inputs, including a fixed bootstrap seed. A
 published number that moves when it is recomputed is not a result.
 
-**Self-describing.** Every row records the scorer's own version, the dataset
-version, the data package version, the `split_hash`, the scoring split, the run
-count, and where the truth came from. The `manifest.json` written beside every
-prediction file in `GenBench2_paper` is the model: a number that cannot say what
-produced it is not reproducible.
+**Self-describing.** Every row records the scorer's version, the dataset's major
+version, the `split_hash`, the data package version the submitter declared and the
+build of the package that served the truth, the run count, and the route the
+truth came by.
 
 **Intervals labelled for what they are.** `95% CI (test resampling)`, never
 "uncertainty". A seed standard deviation is reported separately when there is more
 than one run, and neither stands in for the other.
 
-**Paired comparison.** `--against` runs a paired bootstrap on the difference.
-Reading two marginal intervals for overlap is a conservative test that misses real
-differences, and it is what stops "0.912 beats 0.908" being read as a result.
-
-The join is written against the ID column even though `row_index` is equivalent
-today, so that the day a split is re-sorted the scorer fails loudly instead of
-quietly scoring shuffled rows.
+**Paired comparison.** `--against` runs a paired bootstrap on the difference for
+every scoring split, because reading two marginal intervals for overlap misses
+real differences.
 """
 
 from __future__ import annotations
@@ -35,8 +27,9 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from . import __version__, metrics, truth as truth_module
+from . import __version__, benchmarks, metrics, truth as truth_module
 from .errors import NotAvailableYet
+from .predictions import PredictionFile
 from .validate import ValidatedSubmission
 
 
@@ -46,34 +39,67 @@ def score_submission(
     against: ValidatedSubmission | None = None,
     draws: int = metrics.N_BOOTSTRAP,
     seed: int = metrics.BOOTSTRAP_SEED,
-) -> dict:
-    """One result row, ready to be appended to `results/results.json`."""
-    benchmark = submission.benchmark
-    split = submission.split
-    task = benchmark.task
+) -> list[dict]:
+    """One result row per scoring split, in table order."""
+    theirs = {entry.key: entry for entry in against.entries} if against else {}
+    described = _describe(submission)
+    rows = []
+    for entry in submission.entries:
+        other = theirs.get(entry.key)
+        row = {
+            **described,
+            **evaluate(
+                entry.benchmark,
+                entry.split,
+                entry.runs,
+                score_scale=submission.score_scale,
+                against=None if other is None else other.runs,
+                draws=draws,
+                seed=seed,
+            ),
+        }
+        if against is not None:
+            row["comparison"]["against"] = {
+                "method_name": against.document["method_name"],
+                "submission_path": str(against.path),
+                "runs": len(other.runs),
+            }
+        rows.append(row)
+    return rows
 
+
+def evaluate(
+    benchmark: benchmarks.Benchmark,
+    split: benchmarks.Split,
+    runs: list[PredictionFile],
+    *,
+    score_scale: str,
+    against: list[PredictionFile] | None = None,
+    draws: int = metrics.N_BOOTSTRAP,
+    seed: int = metrics.BOOTSTRAP_SEED,
+) -> dict:
+    """The metrics for one scoring split, and what the truth was and where it came from."""
+    task = benchmark.task
     loaded = truth_module.load(benchmark, split)
 
-    # Row order of the frozen split, so the arrays are in the corpus's own order
-    # and two runs of this scorer agree byte for byte. Every ID is looked up; none
-    # is assumed to be at its own index.
+    # Row order of the frozen split, so two runs of this scorer agree byte for
+    # byte. Every ID is looked up; none is assumed to be at its own index.
     order = list(split.iter_ids())
     held = np.asarray(loaded.aligned(order), dtype=float)
-    runs = [_predictions_in_order(run, order) for run in submission.runs]
+    arrays = [_predictions_in_order(run, order) for run in runs]
 
-    per_run_public = [metrics.public_value(task, held, run) for run in runs]
-    interval = metrics.bootstrap(task, held, runs, draws=draws, seed=seed)
-
-    # The published value is the mean over runs, which for a single run is that
-    # run. The interval resamples the same statistic, so the two are about the
-    # same number rather than about two nearby ones.
+    metric = benchmark.public_metric
+    per_run_public = [metrics.public_value(task, held, run, metric=metric) for run in arrays]
+    interval = metrics.bootstrap(task, held, arrays, metric=metric, draws=draws, seed=seed)
+    # The mean over runs, which for one run is that run. The interval resamples
+    # the same statistic, so the two describe the same number.
     public = float(np.mean(per_run_public))
 
     secondary_per_run = []
     skipped: dict[str, str] = {}
-    for run in runs:
+    for run in arrays:
         values, skipped = metrics.compute(
-            task, held, run, score_scale=submission.score_scale
+            task, held, run, score_scale=score_scale, public=metric
         )
         secondary_per_run.append(values)
     secondary = {
@@ -81,15 +107,47 @@ def score_submission(
         for name in (secondary_per_run[0] if secondary_per_run else {})
     }
 
-    document = submission.document
     row = {
         "benchmark_id": benchmark.benchmark_id,
         "collection": benchmark.collection,
         "dataset_name": benchmark.dataset_name,
         "task": task,
         "scoring_split": split.split,
+        "public_metric": metric,
+        "public_value": metrics.jsonable(public),
+        "confidence_interval": interval.as_dict(),
+        "runs": len(arrays),
+        "per_run": [metrics.jsonable(value) for value in per_run_public],
+        "seed_std": metrics.jsonable(metrics.seed_std(per_run_public)),
+        "secondary": secondary,
+        "secondary_not_computed": skipped,
+        "dataset_major_version": split.major_version,
+        "split_hash": split.split_hash,
+        "split_n_rows": split.n_rows,
+        "redistribution": split.redistribution,
+        "truth_source": loaded.source,
+        "truth_label_col": loaded.label_col,
+        "truth_package": (
+            truth_module.package_provenance() if loaded.source == "package" else None
+        ),
+    }
+    if task == "binary_classification":
+        row["positive_label"] = benchmark.positive_label
+    if against is not None:
+        theirs = [_predictions_in_order(run, order) for run in against]
+        row["comparison"] = metrics.paired_bootstrap(
+            task, held, arrays, theirs, metric=metric, draws=draws, seed=seed
+        )
+    return row
+
+
+def _describe(submission: ValidatedSubmission) -> dict:
+    """The fields every row of one submission shares."""
+    document = submission.document
+    return {
         "method_name": document["method_name"],
         "authors": document["authors"],
+        "contact": document["contact"],
         "submission_type": document["submission_type"],
         "score_scale": submission.score_scale,
         "param_count": document["param_count"],
@@ -98,77 +156,19 @@ def score_submission(
         "code_url": document["code_url"],
         "paper_url": document.get("paper_url"),
         "notes": document.get("notes"),
-        "contact": document["contact"],
-        "public_metric": benchmark.public_metric,
-        "public_value": metrics.jsonable(public),
-        "confidence_interval": interval.as_dict(),
-        "runs": len(runs),
         "seeds": submission.seeds,
-        "per_run": [metrics.jsonable(value) for value in per_run_public],
-        "seed_std": metrics.jsonable(metrics.seed_std(per_run_public)),
-        "secondary": secondary,
-        "secondary_not_computed": skipped,
-        # --- what produced this row -------------------------------------------
-        "dataset_version": document["dataset_version"],
-        "dataset_major_version": split.major_version,
         "data_package_version": document["data_package_version"],
-        "split_hash": split.split_hash,
-        "split_n_rows": split.n_rows,
-        "redistribution": split.redistribution,
         "scorer_version": __version__,
-        "truth_source": loaded.source,
-        "truth_label_col": loaded.label_col,
         "scored_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "submission_path": str(submission.path),
     }
-    if task == "binary_classification":
-        row["positive_label"] = benchmark.positive_label
-
-    if against is not None:
-        row["comparison"] = _compare(submission, against, held, order, draws, seed)
-    return row
-
-
-def _compare(
-    submission: ValidatedSubmission,
-    against: ValidatedSubmission,
-    held: np.ndarray,
-    order: list[str],
-    draws: int,
-    seed: int,
-) -> dict:
-    """A paired bootstrap against a second entry on the same rows."""
-    if against.benchmark_id != submission.benchmark_id:
-        raise ValueError(
-            f"cannot compare {submission.benchmark_id} with {against.benchmark_id}: "
-            f"a paired bootstrap resamples one set of rows, so the two entries have "
-            f"to be on the same benchmark."
-        )
-    if against.scoring_split != submission.scoring_split:
-        raise ValueError(
-            f"cannot compare across scoring splits "
-            f"({submission.scoring_split} and {against.scoring_split}): the paired "
-            f"bootstrap resamples one set of rows."
-        )
-    mine = [_predictions_in_order(run, order) for run in submission.runs]
-    theirs = [_predictions_in_order(run, order) for run in against.runs]
-    result = metrics.paired_bootstrap(
-        submission.benchmark.task, held, mine, theirs, draws=draws, seed=seed
-    )
-    result["against"] = {
-        "method_name": against.document["method_name"],
-        "submission_path": str(against.path),
-        "runs": len(against.runs),
-    }
-    return result
 
 
 def _predictions_in_order(run, order: list[str]) -> np.ndarray:
     """One run's predictions, joined to the split's row order on the ID.
 
-    2.4 has already established that the key sets are equal, so a `KeyError` here
-    means the scorer was handed something that did not pass validation — which is
-    why the message says that rather than naming the missing ID.
+    Validation has already established that the key sets are equal, so a
+    `KeyError` here means the scorer was handed something that did not pass it.
     """
     try:
         return np.asarray([run.values[identifier] for identifier in order], dtype=float)
@@ -179,8 +179,12 @@ def _predictions_in_order(run, order: list[str]) -> np.ndarray:
         ) from None
 
 
-def summarise(row: dict) -> str:
-    """The result row as a few lines a human reads in a terminal."""
+def summarise(rows: list[dict]) -> str:
+    """The result rows as a few lines each, for a terminal."""
+    return "\n\n".join(_summarise_row(row) for row in rows)
+
+
+def _summarise_row(row: dict) -> str:
     interval = row["confidence_interval"]
     lines = [
         f"{row['benchmark_id']} [{row['scoring_split']}]  {row['method_name']}",
@@ -197,9 +201,8 @@ def summarise(row: dict) -> str:
     for name, reason in sorted(row["secondary_not_computed"].items()):
         lines.append(f"  {name}: {reason}")
     lines.append(
-        f"  dataset {row['dataset_version']}  package {row['data_package_version']}"
-        f"  split_hash {row['split_hash'][:12]}  truth {row['truth_source']}"
-        f"  scorer {row['scorer_version']}"
+        f"  dataset {row['dataset_major_version']}  split_hash {row['split_hash'][:12]}"
+        f"  truth {row['truth_source']}  scorer {row['scorer_version']}"
     )
     comparison = row.get("comparison")
     if comparison:

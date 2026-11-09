@@ -1,46 +1,36 @@
 #!/usr/bin/env python3
-"""Write the maintainer random baseline: one submission per scoring split.
+"""Write the maintainer random baseline: one submission covering the whole Core Set.
 
-Plan step A6. The leaderboard launches with eleven tables, and eleven tables with
-nothing in them is a mechanism rather than a leaderboard. This writes the first
-entry in every one of them, through the project's own submission format, so the
-result is at once the first row, the worked example `CONTRIBUTING.md` points at,
-and a fixture `tests/test_submissions.py` runs the validator against.
+The result is at once the first row in every table, the worked example
+`CONTRIBUTING.md` points at, and a fixture `tests/test_submissions.py` runs the
+validator against.
 
 **What it is.** One uniform draw in [0, 1] per sequence ID, from a stated seed. It
-reads no sequence, fits nothing and has no parameters, so its AUROC is 0.5 and its
-Spearman rho is 0 up to sampling noise. That is the floor: the number a method has
-to clear before it has shown anything at all, and the one entry on a table whose
-arithmetic a reader can check without running anything.
+reads no sequence, fits nothing and has no parameters, so up to sampling noise its
+average precision is the positive class's share of the split, its AUROC 0.5 and its
+Spearman rho 0: the floor at zero information, the number a method has to clear
+before it has shown anything at all. The QC line above each
+table states the more interesting floor, what one hand-crafted feature recovers.
 
-It is deliberately weaker than the floor the QC line above each table already
-states. The strongest single probe separates the classes at AUROC 0.533 to 0.685
-depending on the benchmark, and that is the interesting floor. This is the floor at
-zero information, and carrying both is what makes the distance between them
-legible.
+**What it is not.** Not a QC probe. A single-feature classifier exists to measure
+separability, not to compete, and publishing one as an entry would present it as a
+method somebody proposed.
 
-**What it is not.** Not the 215 `qc_baseline` and `model_experiment` prediction
-files in `GenBench2_paper`. Those are instrumentation -- a single-feature
-classifier exists to measure separability, not to compete -- and publishing them
-as entries would present them as methods somebody proposed. That was settled when
-plan step 2.8 was withdrawn, and wanting rows does not reopen it.
+**Why it needs no corpus.** The predictions depend on each scoring split's ID set
+and on nothing else, and the ID scheme is positional, so everything regenerates
+from `data/frozen_splits.csv`. This script runs on any checkout with no network
+and no data package, which is what lets `--check` gate the offline CI job.
 
-**Why it needs no corpus.** The predictions depend on the scoring split's ID set
-and on nothing else, and the ID scheme is positional, so the whole set regenerates
-from `data/frozen_splits.csv`. This script therefore runs on any checkout with no
-network, no data package and none of the 1.1 GB corpus -- which is also what lets
-`--check` be a gate in the offline CI job rather than a maintainer command.
-
-**Reproducing one file, exactly.** For run `r` of a split with `n` rows:
+**Reproducing a file, exactly.** Run `r` holds, for each Core Set scoring split in
+table order with `n` rows,
 
     numpy.random.default_rng(r).random(n)
 
-taken in the split's own ID order and written to six decimal places. The same
-three seeds are used on every split, which is why `seeds: [0, 1, 2]` in each
-`submission.yaml` is literally the argument to pass.
+taken in that split's own ID order and written to six decimal places. The seed is
+the run's entry in `seeds: [0, 1, 2]`.
 
 Usage:
-    scripts/make_random_baseline.py            # write the submission directories
+    scripts/make_random_baseline.py            # write the submission directory
     scripts/make_random_baseline.py --check    # exit 1 if a committed file is not
                                                # what these seeds produce
 """
@@ -49,7 +39,6 @@ from __future__ import annotations
 
 import argparse
 import gzip
-import re
 import sys
 import textwrap
 from pathlib import Path
@@ -59,37 +48,30 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 SUBMISSIONS = REPO / "submissions"
 
-# Ahead of anything installed, for the reason the regenerators give: a checkout
-# should write its own files from its own pins rather than from site-packages.
+# Ahead of anything installed, so a checkout writes its own files from its own pins.
 sys.path.insert(0, str(REPO / "scorer"))
 
 from gb_leaderboard import benchmarks  # noqa: E402
 
-# The submission date, pinned rather than `date.today()`. It is half of every
-# directory name and it is published as a column, so a second run of this script
-# must not move it -- a resubmission is a new directory, never a renamed one.
-DATE = "2026-09-04"
+# Pinned rather than `date.today()`: it is half of the directory name and is
+# published, so a second run of this script must not move it. A resubmission is a
+# new directory, never a renamed one.
+DATE = "2026-11-09"
 
 METHOD_SLUG = "random-baseline"
 METHOD_NAME = "Random baseline"
 
-# One seed per run, and the seed is the argument to `default_rng`. Three rather
-# than one because the method is stochastic and that is the whole of what it is:
-# the seed standard deviation reported beside the mean is how far pure noise
-# wobbles on this split, which is worth reading next to the bootstrap interval
-# and is not the same quantity.
+# One seed per run, and the seed is the argument to `default_rng`. Three, so the
+# seed standard deviation beside the mean shows how far pure noise wobbles on
+# each split.
 SEEDS = (0, 1, 2)
 
-# Six decimal places. Enough that no two draws collide and ties never have to be
-# broken by row order, which would make AUROC depend on the ID order.
+# Enough that no two draws collide and ties never have to be broken by row order.
 PLACES = 6
 
-# What the predictions were made against. Not the data package -- this method
-# never loads a split -- but the ID sets in `data/frozen_splits.csv`, which
-# `scripts/regenerate_frozen_splits.py` wrote from this build of the package.
-# The field is required on every submission and a version that names something
-# real is better than one that names the method's own indifference to it.
-DATA_PACKAGE_VERSION = "0.0.1"
+# The method loads no split. The ID sets it predicts on are the pin's, which were
+# checked against this build of the package.
+DATA_PACKAGE_VERSION = "0.0.1 (e64ec00)"
 
 AUTHORS = ("Katarina Gresova",)
 CONTACT = "katarina.gresova@mdc-berlin.de"
@@ -99,61 +81,36 @@ CODE_URL = (
 )
 
 NOTES = (
-    "Uniform draws in [0, 1] from numpy.random.default_rng(seed).random(n_rows), "
-    "taken in the scoring split's own ID order, one file per seed. The method "
-    "reads no sequence, fits nothing and has no parameters, so its AUROC is 0.5 "
-    "and its Spearman rho is 0 up to sampling noise. It is here as the floor a "
-    "method has to clear before it has shown anything at all, and as the worked "
-    "example of the submission format. score_scale is unbounded rather than "
-    "probability because a uniform draw is not a calibrated probability: only the "
-    "rank-based public metric means anything on it, and the metrics that read the "
-    "values rather than their ranks are declined with that reason recorded."
+    "Uniform draws in [0, 1]: for each scoring split, "
+    "numpy.random.default_rng(seed).random(n_rows), taken in the split's own ID "
+    "order, one file per seed. The method reads no sequence, fits nothing and has "
+    "no parameters, so up to sampling noise its average precision is the positive "
+    "class's share of the split, its AUROC 0.5 and its Spearman rho 0. It is here as the floor a method has to clear before it has shown "
+    "anything at all, and as the worked example of the submission format. "
+    "score_scale is unbounded rather than probability because a uniform draw is "
+    "not a calibrated probability: only the rank-based public metric means "
+    "anything on it, and the metrics that read the values rather than their ranks "
+    "are declined with that reason recorded."
 )
 
 HEADER = """\
 # Generated by scripts/make_random_baseline.py -- regenerate rather than edit.
 # What this method is, and what it is deliberately not, is in that script's
 # header. The three prediction files beside this one are three seeds of the same
-# uniform draw and carry no information about the sequences at all.
+# uniform draw over every Core Set scoring split, and carry no information about
+# the sequences at all.
 """
 
 
-def slug(text: str) -> str:
-    """`GUE_v2:transcription_factor_prediction_mouse_2` -> the same, sluggable.
-
-    The directory name is the submission's published identity and the validator
-    holds it to lower-case alphanumerics with single hyphens, so a benchmark ID
-    reaches it through here rather than by being retyped.
-    """
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+def directory_name() -> str:
+    return f"{DATE}-{METHOD_SLUG}"
 
 
-def directory_name(benchmark_id: str, split: str) -> str:
-    """The submission directory for one scoring split.
-
-    The split is in the name on every benchmark rather than only on the one with
-    a choice. `AGO2_eCLIP_Manakov2022` renders as two tables and would otherwise
-    be the only pair of directories that had to be told apart by reading inside
-    them, and a naming rule with one exception is a naming rule nobody applies.
-    """
-    return f"{DATE}-{METHOD_SLUG}-{slug(benchmark_id)}-{slug(split)}"
-
-
-def submission_yaml(benchmark: benchmarks.Benchmark, split: benchmarks.Split) -> str:
-    """The `submission.yaml` for one scoring split, as text.
-
-    Written as text rather than dumped, because a submission is a file a
-    contributor reads as an example. Block style, comments intact, and the two
-    values that could drift -- the benchmark's own scoring split and the major
-    version the corpus is frozen at -- come off the pin rather than being typed.
-    """
+def submission_yaml() -> str:
+    """The `submission.yaml`, as text: block style, comments intact."""
     seeds = "\n".join(f"  - {seed}" for seed in SEEDS)
-    # Folded rather than one long line: a folded scalar joins its lines with
-    # single spaces, so the text a reader sees is wrapped and the value the
-    # parser sees is unchanged. This file is read as an example before it is
-    # read as data.
-    # `break_on_hyphens` off: a fold joins its lines with a space, so a break
-    # inside `rank-based` would reach the parser as `rank- based`.
+    # Folded: the parser joins the lines with single spaces. `break_on_hyphens`
+    # off, because a break inside `rank-based` would reach it as `rank- based`.
     notes = textwrap.fill(
         NOTES,
         width=76,
@@ -163,9 +120,6 @@ def submission_yaml(benchmark: benchmarks.Benchmark, split: benchmarks.Split) ->
     )
     authors = "\n".join(f"  - {author}" for author in AUTHORS)
     return f"""{HEADER}
-benchmark_id: {benchmark.benchmark_id}
-scoring_split: {split.split}
-dataset_version: {split.major_version}
 data_package_version: {DATA_PACKAGE_VERSION}
 
 method_name: {METHOD_NAME}
@@ -189,30 +143,24 @@ notes: >-
 """
 
 
-def prediction_lines(split: benchmarks.Split, seed: int) -> list[str]:
-    """One run's `id,prediction` rows, in the split's own ID order.
+def prediction_lines(seed: int) -> list[str]:
+    """One run's `id,prediction` rows: every scoring split, in table order.
 
-    The draw is taken in one call and then zipped against the IDs, so the value at
-    a given row is a property of the seed and the row count alone. Drawing inside
-    the loop would make it a property of the iteration order as well, and the file
-    would stop being reproducible from the two numbers this script publishes.
+    Each split's draw is one call on a fresh generator, so the value at a row is a
+    property of the seed and the split's row count alone.
     """
-    values = np.random.default_rng(seed).random(split.n_rows)
     lines = ["id,prediction"]
-    lines += [
-        f"{identifier},{value:.{PLACES}f}"
-        for identifier, value in zip(split.iter_ids(), values)
-    ]
+    for _, split in benchmarks.scoring_targets():
+        values = np.random.default_rng(seed).random(split.n_rows)
+        lines += [
+            f"{identifier},{value:.{PLACES}f}"
+            for identifier, value in zip(split.iter_ids(), values)
+        ]
     return lines
 
 
 def _write_gz(path: Path, lines: list[str]) -> None:
-    """Write gzipped text with no timestamp and no stored filename.
-
-    Both default to something that changes between two runs of the same script,
-    and a generated file that is committed should differ only when its content
-    does.
-    """
+    """Gzipped text with no timestamp and no stored filename, so reruns are byte-identical."""
     payload = ("\n".join(lines) + "\n").encode("utf-8")
     with path.open("wb") as handle:
         with gzip.GzipFile(fileobj=handle, mode="wb", compresslevel=9, mtime=0) as gz:
@@ -224,57 +172,32 @@ def _read_gz(path: Path) -> list[str]:
         return handle.read().splitlines()
 
 
-def scoring_splits() -> list[tuple[benchmarks.Benchmark, benchmarks.Split]]:
-    """Every scoring split the leaderboard publishes a table for, in Core Set order."""
-    pairs = []
-    for benchmark_id in benchmarks.launch_set():
-        benchmark = benchmarks.get(benchmark_id)
-        for name in benchmark.scoring_splits:
-            pairs.append((benchmark, benchmark.scoring_split(name)))
-    return pairs
-
-
-def write(root: Path) -> list[Path]:
-    """Write every submission directory and return them."""
-    written = []
-    for benchmark, split in scoring_splits():
-        directory = root / directory_name(benchmark.benchmark_id, split.split)
-        (directory / "predictions").mkdir(parents=True, exist_ok=True)
-        (directory / "submission.yaml").write_text(
-            submission_yaml(benchmark, split), encoding="utf-8"
-        )
-        for run, seed in enumerate(SEEDS):
-            _write_gz(
-                directory / "predictions" / f"run_{run}.csv.gz",
-                prediction_lines(split, seed),
-            )
-        written.append(directory)
-    return written
+def write(root: Path) -> Path:
+    """Write the submission directory and return it."""
+    directory = root / directory_name()
+    (directory / "predictions").mkdir(parents=True, exist_ok=True)
+    (directory / "submission.yaml").write_text(submission_yaml(), encoding="utf-8")
+    for run, seed in enumerate(SEEDS):
+        _write_gz(directory / "predictions" / f"run_{run}.csv.gz", prediction_lines(seed))
+    return directory
 
 
 def drift(root: Path) -> list[str]:
-    """How the committed submissions differ from what these seeds produce.
+    """How the committed submission differs from what these seeds produce.
 
-    Content, not bytes: two zlib builds can compress the same rows differently and
-    a report that said so would be reporting on the compressor. What is checked is
-    every line of every prediction file and the whole of every `submission.yaml`.
+    Content, not bytes: two zlib builds can compress the same rows differently.
     """
     problems: list[str] = []
-    expected: set[str] = set()
+    name = directory_name()
+    directory = root / name
 
-    for benchmark, split in scoring_splits():
-        name = directory_name(benchmark.benchmark_id, split.split)
-        expected.add(name)
-        directory = root / name
-        if not directory.is_dir():
-            problems.append(f"{name}/ is missing")
-            continue
-
+    if not directory.is_dir():
+        problems.append(f"{name}/ is missing")
+    else:
         document = directory / "submission.yaml"
-        wanted = submission_yaml(benchmark, split)
         if not document.is_file():
             problems.append(f"{name}/submission.yaml is missing")
-        elif document.read_text(encoding="utf-8") != wanted:
+        elif document.read_text(encoding="utf-8") != submission_yaml():
             problems.append(f"{name}/submission.yaml is not what this script writes")
 
         for run, seed in enumerate(SEEDS):
@@ -283,33 +206,26 @@ def drift(root: Path) -> list[str]:
                 problems.append(f"{name}/predictions/run_{run}.csv.gz is missing")
                 continue
             found = _read_gz(path)
-            wanted_lines = prediction_lines(split, seed)
-            if found == wanted_lines:
+            wanted = prediction_lines(seed)
+            if found == wanted:
                 continue
-            if len(found) != len(wanted_lines):
+            if len(found) != len(wanted):
                 problems.append(
                     f"{name}/predictions/run_{run}.csv.gz has {len(found)} line(s), "
-                    f"seed {seed} on {split.n_rows} rows writes {len(wanted_lines)}"
+                    f"seed {seed} writes {len(wanted)}"
                 )
                 continue
-            first = next(
-                index
-                for index, (a, b) in enumerate(zip(found, wanted_lines))
-                if a != b
-            )
+            first = next(index for index, (a, b) in enumerate(zip(found, wanted)) if a != b)
             problems.append(
                 f"{name}/predictions/run_{run}.csv.gz line {first + 1} is "
-                f"{found[first]!r}, seed {seed} writes {wanted_lines[first]!r}"
+                f"{found[first]!r}, seed {seed} writes {wanted[first]!r}"
             )
 
-    # A directory this script no longer writes but that is still committed. It
-    # would keep being scored and published under a method name whose generator
-    # does not produce it, which is the drift that would be hardest to notice.
-    for directory in sorted(root.glob(f"{DATE}-{METHOD_SLUG}-*")):
-        if directory.is_dir() and directory.name not in expected:
-            problems.append(
-                f"{directory.name}/ is committed and this script does not write it"
-            )
+    # A random-baseline directory this script does not write would keep being
+    # scored and published under a method name whose generator does not produce it.
+    for other in sorted(root.glob(f"*-{METHOD_SLUG}*")):
+        if other.is_dir() and other.name != name:
+            problems.append(f"{other.name}/ is committed and this script does not write it")
     return problems
 
 
@@ -333,8 +249,9 @@ def main() -> int:
         problems = drift(root)
         if not problems:
             print(
-                f"{len(scoring_splits())} submission(s): "
-                f"what seeds {', '.join(str(seed) for seed in SEEDS)} produce"
+                f"{directory_name()}: what seeds "
+                f"{', '.join(str(seed) for seed in SEEDS)} produce over "
+                f"{len(benchmarks.scoring_targets())} scoring splits"
             )
             return 0
         print(
@@ -347,8 +264,7 @@ def main() -> int:
         return 1
 
     root.mkdir(parents=True, exist_ok=True)
-    for directory in write(root):
-        print(directory.relative_to(REPO))
+    print(write(root))
     return 0
 
 

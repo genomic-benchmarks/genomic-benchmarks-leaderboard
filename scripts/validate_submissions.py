@@ -19,24 +19,26 @@ Two things are reported, and they are different kinds of finding:
 problem before giving up, so one round trip teaches a contributor all of their
 mistakes rather than the first. Reported verbatim.
 
-**A submission directory that was modified rather than added.** `CONTRIBUTING.md`
-states it as a rule: resubmission is a new directory, never an edit to an existing
-one, because published results do not move. Nothing else in the repository
-enforces it, and the diff that says which directories to validate is the same diff
-that says which were edited, so it is enforced here.
+**A published submission that was modified or removed.** `CONTRIBUTING.md` states
+it as a rule: resubmission is a new directory, never an edit to an existing one,
+because published results do not move. A submission is published when the base
+branch's `results/results.json` holds rows for it; one that was never scored can
+still be withdrawn or corrected.
 
 Usage:
-    scripts/validate_submissions.py --changed changed.txt --report report.md
-    scripts/validate_submissions.py submissions/2026-09-03-some-method
+    scripts/validate_submissions.py --changed changed.txt --published base.json --report report.md
+    scripts/validate_submissions.py submissions/2026-11-09-some-method
 
 `--changed` reads `git diff --name-status --no-renames` output, one line per file,
-or `-` for stdin. Exit 0 when every touched submission is valid, 1 when one is
-not.
+or `-` for stdin. `--published` is the base branch's `results/results.json`;
+without it, the checkout's own copy is read. Exit 0 when every touched submission
+is valid, 1 when one is not.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -66,20 +68,23 @@ NOTHING = (
 FOOTER = (
     "Every problem is collected before the validator gives up, so a report lists "
     "all of them rather than the first. `gb-leaderboard validate "
-    "submissions/<your-directory>` is the same check, and it runs offline: the "
+    "submissions/<your-directory>` is the same check, and it runs offline: each "
     "scoring split's ID set is regenerated from a pinned row count rather than "
     "downloaded. Scoring happens on merge, not here."
 )
 IMMUTABLE = (
-    "was modified rather than added. Resubmission is a new directory, never an "
-    "edit to an existing one, because published results do not move "
-    "(CONTRIBUTING.md). Add a new directory with its own date and leave this one "
-    "as it is."
+    "was modified rather than added, and its rows are published. Resubmission is "
+    "a new directory, never an edit to an existing one, because published results "
+    "do not move (CONTRIBUTING.md). Add a new directory with its own date and "
+    "leave this one as it is."
 )
 REMOVED = (
     "was removed. Published results do not move, and a row in "
     "`results/results.json` whose submission is no longer in the repository can "
     "be checked against nothing."
+)
+WITHDRAWN = (
+    "was removed before any of its rows were published, which is allowed."
 )
 
 
@@ -131,8 +136,22 @@ def touched(lines) -> list[Touched]:
     return [found[name] for name in sorted(found)]
 
 
-def review(entries: list[Touched], root: Path) -> tuple[list[str], bool]:
+def published_submissions(path: Path) -> set[str]:
+    """The submission directories with rows in a `results.json`, or none if unreadable."""
+    if not path.is_file():
+        return set()
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8")).get("results", [])
+    except json.JSONDecodeError:
+        return set()
+    return {row["submission"] for row in rows if "submission" in row}
+
+
+def review(
+    entries: list[Touched], root: Path, published: set[str] | None = None
+) -> tuple[list[str], bool]:
     """The report body, and whether everything passed."""
+    published = set() if published is None else published
     if not entries:
         return [NOTHING], True
 
@@ -147,23 +166,23 @@ def review(entries: list[Touched], root: Path) -> tuple[list[str], bool]:
     for entry in entries:
         directory = root / SUBMISSIONS / entry.name
 
+        is_published = entry.name in published
+
         # A directory that is gone is only one finding, and it subsumes whatever
         # the diff said about the files inside it.
         if not directory.is_dir():
-            ok = False
-            lines += [
-                f"### `{entry.path}` — removed",
-                "",
-                f"`{entry.path}/` {REMOVED}",
-                "",
-            ]
+            if is_published:
+                ok = False
+                lines += [f"### `{entry.path}` — removed", "", f"`{entry.path}/` {REMOVED}", ""]
+            else:
+                lines += [f"### `{entry.path}` — withdrawn", "", f"`{entry.path}/` {WITHDRAWN}", ""]
             continue
 
         validated, problems = validate.check(directory)
         labels = []
         if problems:
             labels.append(f"{len(problems)} problem(s)")
-        if entry.edited:
+        if entry.edited and is_published:
             labels.append("modified, not added")
         ok = ok and not labels
         lines += [f"### `{entry.path}` — {' · '.join(labels) if labels else 'ok'}", ""]
@@ -172,13 +191,15 @@ def review(entries: list[Touched], root: Path) -> tuple[list[str], bool]:
             lines += ["```text", validate.report(problems), "```", ""]
         else:
             assert validated is not None
+            n_benchmarks = len({item.benchmark_id for item in validated.entries})
             lines += [
-                f"{validated.benchmark_id} · scored on `{validated.scoring_split}` · "
-                f"{len(validated.runs)} run(s) · {validated.split.n_rows} ids",
+                f"{len(validated.entries)} scoring splits across {n_benchmarks} "
+                f"Core Set benchmarks · {validated.n_runs} run(s) · "
+                f"{validated.n_ids:,} ids per run",
                 "",
             ]
 
-        if entry.edited:
+        if entry.edited and is_published:
             lines += [
                 f"`{entry.path}/` {IMMUTABLE}",
                 "",
@@ -191,9 +212,11 @@ def review(entries: list[Touched], root: Path) -> tuple[list[str], bool]:
     return lines, ok
 
 
-def markdown(entries: list[Touched], root: Path) -> tuple[str, bool]:
+def markdown(
+    entries: list[Touched], root: Path, published: set[str] | None = None
+) -> tuple[str, bool]:
     """The whole comment, marker included."""
-    body, ok = review(entries, root)
+    body, ok = review(entries, root, published)
     return "\n".join([MARKER, "## Submission validator", "", *body]).rstrip() + "\n", ok
 
 
@@ -225,6 +248,11 @@ def main() -> int:
         help="`git diff --name-status --no-renames` output, or `-` for stdin",
     )
     parser.add_argument(
+        "--published",
+        metavar="FILE",
+        help="the base branch's results/results.json (default: the checkout's own)",
+    )
+    parser.add_argument(
         "--report",
         metavar="FILE",
         help="write the markdown report here as well as to stdout",
@@ -242,7 +270,10 @@ def main() -> int:
 
     root = REPO if args.root is None else Path(args.root)
     entries = _from_changed(args.changed) if args.changed else _from_paths(args.paths)
-    body, ok = markdown(entries, root)
+    published_path = (
+        Path(args.published) if args.published else root / "results" / "results.json"
+    )
+    body, ok = markdown(entries, root, published_submissions(published_path))
 
     if args.report:
         Path(args.report).write_text(body, encoding="utf-8")

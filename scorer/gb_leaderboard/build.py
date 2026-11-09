@@ -1,7 +1,7 @@
 """`gb-leaderboard build` — every submission, scored, in one file.
 
-Walks `submissions/`, runs each directory through 2.4 and 2.5, and writes
-`results/results.json`, which is committed. That file is the only input
+Walks `submissions/`, validates and scores each directory -- one row per Core Set
+scoring split -- and writes `results/results.json`, which is committed. That file is the only input
 `gb-leaderboard render` reads, so everything a published table says has to be in
 it and nothing a published table says can be typed anywhere else.
 
@@ -9,13 +9,9 @@ Three properties, all of them load-bearing rather than tidy.
 
 **It refuses to publish a row nobody else could reproduce.** Every scored row
 records `truth_source`, and only `package` means the truth came from a corpus a
-reader can fetch. `package+local_mirror` and `local_corpus` both mean a checkout on
-a maintainer's machine. Without `--allow-local` an unpublishable row stops the
-build; with it, the document may only be written somewhere the renderer does not
-read. Both halves are enforced here rather than left to whoever runs the command,
-because the difference between the two paths is the difference between a citable
-number and an unverifiable one, and `results/README.md` has stated that rule since
-before there was anything to write.
+reader can fetch; `local_corpus` means a checkout on a maintainer's machine.
+Without `--allow-local` an unpublishable row stops the build; with it, the
+document may only be written somewhere the renderer does not read.
 
 **It is deterministic.** Same submissions in, byte-identical JSON out, so `--check`
 is a CI gate: a `results.json` that is not what the submissions build is a published
@@ -33,9 +29,8 @@ look like omissions and are not:
   metric then one good submission would reshuffle a table's worth of diff and a
   reviewer would have to read all of it to find the one new line.
 
-**One file, not one per benchmark.** Ten benchmarks and a handful of rows each does
-not need sharding, and the renderer reads them all at once anyway. Revisit at a
-hundred entries, not before.
+**One file, not one per benchmark.** The renderer reads every row at once, and a
+submission's rows arrive together.
 """
 
 from __future__ import annotations
@@ -93,8 +88,8 @@ def submission_dirs(root: Path | str | None = None) -> list[Path]:
     )
 
 
-def row(validated: validate.ValidatedSubmission, *, draws: int | None = None) -> dict:
-    """One published result row: what `score` computed, minus the clock.
+def rows(validated: validate.ValidatedSubmission, *, draws: int | None = None) -> list[dict]:
+    """A submission's published rows, one per scoring split: what `score` computed, minus the clock.
 
     `draws` is a passthrough so the suite can afford to run this end to end;
     `None` means the published default. It is safe to expose because the interval
@@ -104,9 +99,12 @@ def row(validated: validate.ValidatedSubmission, *, draws: int | None = None) ->
     scored = score_submission(
         validated, draws=metrics.N_BOOTSTRAP if draws is None else draws
     )
-    published = {key: value for key, value in scored.items() if key not in _DROPPED}
-    published["submission"] = validated.directory
-    published["submitted"] = validated.submitted
+    published = []
+    for row in scored:
+        kept = {key: value for key, value in row.items() if key not in _DROPPED}
+        kept["submission"] = validated.directory
+        kept["submitted"] = validated.submitted
+        published.append(kept)
     return published
 
 
@@ -122,10 +120,14 @@ def build(root: Path | str | None = None, *, draws: int | None = None) -> dict:
     which is what lets the tables be published empty -- every one of them still
     carries the QC line, and that is a measured floor a submission has to beat.
     """
-    rows = [row(validated, draws=draws) for validated in validated_submissions(root)]
+    scored = [
+        row
+        for validated in validated_submissions(root)
+        for row in rows(validated, draws=draws)
+    ]
     # Identity, not score. See the module docstring.
-    rows.sort(key=lambda r: (r["benchmark_id"], r["scoring_split"], r["submission"]))
-    return {"schema_version": SCHEMA_VERSION, "results": rows}
+    scored.sort(key=lambda r: (r["benchmark_id"], r["scoring_split"], r["submission"]))
+    return {"schema_version": SCHEMA_VERSION, "results": scored}
 
 
 def validated_submissions(root: Path | str | None = None) -> list[validate.ValidatedSubmission]:
@@ -168,17 +170,18 @@ def membership(
     checkout with no corpus, no package and no network, which is exactly where
     `build()` cannot.
 
-    The asymmetry between the two is deliberate and is the prototype's own
-    boundary (`Leaderboard_prototype_plan.md` section 5). An orphaned row is a
-    defect however the build was run: it names a submission that is not in the
-    repository, so nobody can check the number against anything. A submission with
-    no row is the ordinary state of a merged entry that is waiting for a corpus a
-    reader can fetch, and calling that stale would make the offline job red for as
-    long as the prototype is honest about not publishing a score.
+    The two are not symmetric. An orphaned row is a defect however the build was
+    run: it names a submission that is not in the repository, so nobody can check
+    the number against anything. A submission with no row is the ordinary state
+    between merging an entry and scoring it.
     """
-    keys = {_key(_identity(validated)) for validated in validated_submissions(root)}
-    rows = {_key(row) for row in published(path)}
-    return sorted(rows - keys), sorted(keys - rows)
+    keys = {
+        _key(identity)
+        for validated in validated_submissions(root)
+        for identity in _identities(validated)
+    }
+    found = {_key(row) for row in published(path)}
+    return sorted(found - keys), sorted(keys - found)
 
 
 def published(path: Path | str | None = None) -> list[dict]:
@@ -312,13 +315,16 @@ def _key(row: dict) -> str:
     return f"{row['benchmark_id']}[{row['scoring_split']}]/{row['submission']}"
 
 
-def _identity(validated: validate.ValidatedSubmission) -> dict:
-    """The three fields `_key` reads, off a submission that has not been scored."""
-    return {
-        "benchmark_id": validated.benchmark_id,
-        "scoring_split": validated.scoring_split,
-        "submission": validated.directory,
-    }
+def _identities(validated: validate.ValidatedSubmission) -> list[dict]:
+    """The three fields `_key` reads, for each row a submission will produce."""
+    return [
+        {
+            "benchmark_id": entry.benchmark_id,
+            "scoring_split": entry.scoring_split,
+            "submission": validated.directory,
+        }
+        for entry in validated.entries
+    ]
 
 
 def core_set_without_rows(document: dict) -> list[str]:
