@@ -1,0 +1,19 @@
+data_package_version: 0.0.1 (e64ec00)
+
+method_name: Agentomics
+authors:
+  - Stephanie Sammut
+contact: stephanie.sammut@um.edu.mt
+code_url: https://github.com/katarinagresova/GenBench2_paper/tree/main/workflows/agentomics
+
+submission_type: maintainer_baseline
+param_count: 0
+training_data: Per Core Set dataset train set
+pretraining_corpus: none
+
+score_scale: probability
+runs: 1
+
+notes: >-
+  This submission is an agentic baseline using [Agentomics](https://github.com/BioGeMT/agentomics-ml). 
+  The run details are recorded [here](https://github.com/katarinagresova/GenBench2_paper/tree/main/workflows/agentomics). 
