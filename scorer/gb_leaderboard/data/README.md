@@ -9,7 +9,7 @@ nothing installed and no network.
 | File | Rows | Compared against the package by |
 |---|---|---|
 | `frozen_splits.csv` | 234 | `scripts/regenerate_frozen_splits.py --check`, `tests/test_contract.py` |
-| `core_set.csv` | 9 | `scripts/regenerate_core_set.py --check`, `tests/test_contract.py` |
+| `core_set.csv` | 10 | `scripts/regenerate_core_set.py --check`, `tests/test_contract.py` |
 | `dataset_info_snapshot.csv` | 93 | `scripts/regenerate_dataset_info.py --check`, `tests/test_contract.py` |
 
 The `contract` job in `.github/workflows/ci.yml` installs the package at the commit
@@ -32,10 +32,13 @@ a download.
 `split_hash` is the hash over a split's sequences in row order. IDs are positional, so
 a re-split that keeps the row count keeps every ID; only `split_hash` notices. Every
 time a split is scored, `truth.load()` recomputes it from the rows it was served and
-refuses to score on a mismatch.
+refuses to score on a mismatch. `--check` does not see such a re-split, because the
+package states nothing it compares that moved; `--rehash` recomputes `split_hash` for
+a named benchmark.
 
-    scripts/regenerate_frozen_splits.py            # rewrite it
-    scripts/regenerate_frozen_splits.py --check    # exit 1 if it has drifted
+    scripts/regenerate_frozen_splits.py                       # rewrite it
+    scripts/regenerate_frozen_splits.py --check               # exit 1 if it has drifted
+    scripts/regenerate_frozen_splits.py --rehash BENCHMARK    # recompute its split_hash
 
 `--check` compares the columns the package's metadata states: `major_version`,
 `n_rows`, `redistribution` and `id_in_file`. Not every drift is a regeneration. A

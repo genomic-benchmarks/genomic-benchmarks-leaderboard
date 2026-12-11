@@ -56,7 +56,7 @@ from gb_leaderboard import benchmarks  # noqa: E402
 # Pinned rather than `date.today()`: it is half of the directory name and is
 # published, so a second run of this script must not move it. A resubmission is a
 # new directory, never a renamed one.
-DATE = "2026-11-09"
+DATE = "2026-12-11"
 
 METHOD_SLUG = "random-baseline"
 METHOD_NAME = "Random baseline"
@@ -71,7 +71,7 @@ PLACES = 6
 
 # The method loads no split. The ID sets it predicts on are the pin's, which were
 # checked against this build of the package.
-DATA_PACKAGE_VERSION = "0.0.1 (e64ec00)"
+DATA_PACKAGE_VERSION = "0.0.1 (def5367)"
 
 AUTHORS = ("Katarina Gresova",)
 CONTACT = "katarina.gresova@mdc-berlin.de"

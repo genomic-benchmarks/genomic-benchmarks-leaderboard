@@ -76,7 +76,7 @@ through exactly this route.
 
    ```
    pip install -e .
-   gb-leaderboard validate submissions/2026-11-09-random-baseline
+   gb-leaderboard validate submissions/2026-12-11-random-baseline
    ```
 
    That path is a real directory — the maintainer baseline — so the command runs
@@ -98,18 +98,18 @@ where that cost is paid once.
 
 ## Which benchmarks a submission covers
 
-All nine Core Set benchmarks, the datasets `genomic-benchmarks-data` marks
+All ten Core Set benchmarks, the datasets `genomic-benchmarks-data` marks
 `core_set`: those `genomic-benchmarks-qc` flagged no `Fail` on, then selected to
-span the corpus. They are listed in [RESULTS.md](RESULTS.md), ten tables for nine
+span the corpus. They are listed in [RESULTS.md](RESULTS.md), 11 tables for ten
 benchmarks because `miRBench:AGO2_eCLIP_Manakov2022` is scored on both `test` and
 `test_leftout`.
 
 **Every submission covers all of them.** A method that cannot be run on one of the
-nine cannot be submitted, and that is deliberate: a method that appears only on the
+ten cannot be submitted, and that is deliberate: a method that appears only on the
 benchmarks it does well on is selective reporting, and the tables would no longer
 compare like with like.
 
-The QC results for the other 84 datasets are [on Zenodo](https://doi.org/10.5281/zenodo.22288543) with the rest. Rows
+The QC results for the other 83 datasets are [on Zenodo](https://doi.org/10.5281/zenodo.23324188) with the rest. Rows
 for one of them are refused by name rather than as unknown, because "not scored"
 and "not a benchmark" are different answers.
 
@@ -177,7 +177,7 @@ honest answer rather than an inference:
    the Core Set for exactly this reason, and not something warmer.
 
 The per-check results and a report for every dataset are in the
-[QC record on Zenodo](https://doi.org/10.5281/zenodo.22288543), which each table links.
+[QC record on Zenodo](https://doi.org/10.5281/zenodo.23324188), which each table links.
 
 ## Rules
 
