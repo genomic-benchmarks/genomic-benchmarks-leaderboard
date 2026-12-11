@@ -1,0 +1,43 @@
+data_package_version: 0.0.1 (def5367)
+
+method_name: QC-feature baseline
+authors:
+  - Katarina Gresova
+contact: katarina.gresova@mdc-berlin.de
+code_url: https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper
+
+submission_type: maintainer_baseline
+param_count: 698373
+training_data: >-
+  each benchmark's own train split, with its validation split where the
+  benchmark has one, unmodified; 10% of that pool held out for early
+  stopping, then the model refitted on the whole pool
+pretraining_corpus: none
+
+score_scale: probability
+runs: 1
+seeds:
+  - 0
+
+notes: >-
+  One untuned gradient-boosted model (XGBoost) per benchmark over 22
+  features: sequence length, GC content, and mononucleotide and dinucleotide
+  frequency. These are the features of the four per-sequence probe checks of
+  genomic-benchmarks-qc, read together instead of one at a time. Nothing else
+  enters: no k-mer past k = 2, no position, no pretraining. The same settings
+  on every benchmark: learning rate 0.05, maximum depth 6, row and column
+  subsampling 0.8, L2 penalty 1, seed 0, and the number of rounds set by
+  early stopping after 50 rounds without improvement. Classification
+  benchmarks are fitted with binary:logistic, and the prediction is the
+  probability of the positive label. Regression benchmarks are fitted with
+  reg:squarederror on the raw target. On AGO2_eCLIP_Manakov2022 the target
+  site and the miRNA are concatenated with no spacer. The Core Set was
+  selected with this baseline: a dataset enters it only where the
+  baseline's held-out AUROC stays below 0.80 (on a regression dataset,
+  AUROC against the median split), so its scores here are low by
+  construction. param_count is an upper bound: the largest model, on
+  AGO2_eCLIP_Manakov2022, has 5,499 trees of depth at most 6, each with at
+  most 63 thresholds and 64 leaf values. The predictions are the ones the
+  code at code_url wrote, mapped to sequence IDs by row position; the
+  train, validation and scoring rows it read are the rows data package
+  def5367 serves.
