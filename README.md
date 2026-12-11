@@ -13,7 +13,7 @@
 
 A leaderboard for the [Genomic Benchmarks](https://genomic-benchmarks.github.io/)
 corpus — 93 benchmarks curated and audited across seven collections, with
-submissions scored on the nine of them in the Core Set. Every table is headed by what `genomic-benchmarks-qc`
+submissions scored on the ten of them in the Core Set. Every table is headed by what `genomic-benchmarks-qc`
 measured on that dataset, so a score is never read alone: it is read next to how
 much of it a single feature could have recovered.
 
@@ -25,7 +25,7 @@ so the rows behind it are ones the person reading it can fetch.
 Everything you need is below. [CONTRIBUTING.md](CONTRIBUTING.md) is the full
 route — what a submission has to disclose, and what the line above each table
 does and does not claim. The per-check results behind that line, for all 93
-datasets rather than the scored nine, are [on Zenodo](https://doi.org/10.5281/zenodo.22288543).
+datasets rather than the scored ten, are [on Zenodo](https://doi.org/10.5281/zenodo.23324188).
 
 ## The line above every table
 
@@ -33,21 +33,21 @@ This is not a caveat in small print at the bottom of the page. It is the first
 thing on the table, rendered from the QC results published on Zenodo, and here it
 is verbatim:
 
-> ### mRNABench:rnahl-human
+> ### OmniGenBench:promoter_strength_protoplast
 >
-> Regression · 9,057 train rows · scored on `test` (1,940 rows) · dataset version v1
+> Regression · 8,000 train rows · scored on `test` (1,000 rows) · dataset version v1
 >
-> > Flagged `Warning` on one of the nine class-distribution checks.
-> > The strongest single probe, sequence length, reaches AUROC 0.628 on the `test` split from that feature alone.
-> > 0.10% of the rows in `test` were also found in `train`.
-> > The same comparison the other way: 0.04% of the rows in `train` were found in `test`.
+> > Flagged `Warning` on two of the nine class-distribution checks.
+> > The strongest single probe, per-sequence dinucleotide content, reaches AUROC 0.608 on the `test` split from that feature alone.
+> > 0.70% of the rows in `test` were also found in `train`.
+> > The same comparison the other way: 0.29% of the rows in `train` were found in `test`.
 > > Measured by `genomic-benchmarks-qc`. The per-check results and a report for every dataset are in [Zenodo record 23324188](https://doi.org/10.5281/zenodo.23324188).
 
 So before you read a single submitted number on this benchmark, you know that
-**sequence length alone reaches AUROC 0.628** on the split being scored, and that
-one test row in a thousand is a training row. Every separability number is a
-lower bound on what a learned model could recover, which makes the line a floor
-to clear rather than a footnote to skip.
+**per-sequence dinucleotide content alone reaches AUROC 0.608** on the split being
+scored, and that seven test rows in a thousand are training rows. Every
+separability number is a lower bound on what a learned model could recover, which
+makes the line a floor to clear rather than a footnote to skip.
 
 ## Why that line is there
 
@@ -60,16 +60,16 @@ own documentation:
   separability a new method is actually being compared against.
 - **Some test splits are largely the training split.** Six datasets have half or
   more of their test rows also present in train — five of them at **100%**. None
-  is in the scored nine, and you would not have known without measuring.
+  is in the scored ten, and you would not have known without measuring.
 - **61 of the 93 were flagged `Fail`** on at least one check, on at least one
   split.
-- **A `Pass` is a screen, not a certificate.** No check flagged any of the nine
+- **A `Pass` is a screen, not a certificate.** No check flagged any of the ten
   Core Set benchmarks `Fail`. That establishes only that these ten checks, read
   one at a time, do not separate the classes.
 
 The QC results for all 93, scored or not, are
-[on Zenodo](https://doi.org/10.5281/zenodo.22288543), because most of what the QC
-found is outside the scored nine.
+[on Zenodo](https://doi.org/10.5281/zenodo.23324188), because most of what the QC
+found is outside the scored ten.
 
 ## How it works
 
@@ -98,13 +98,14 @@ AUROC in the QC line above it.
 | Benchmark | Task | Scored on | Entries | Best public metric |
 |---|---|---|---|---|
 | [BEACON:CRISPROnTarget](RESULTS.md#beaconcrisprontarget) | Regression | `test` | 1 | Spearman ρ 0.0008 |
+| [BEACON:MeanRibosomeLoading](RESULTS.md#beaconmeanribosomeloading) | Regression | `test` | 1 | Spearman ρ 0.0029 |
 | [genomic-benchmarks:drosophila_enhancers_stark](RESULTS.md#genomic-benchmarksdrosophila_enhancers_stark) | Binary classification | `test` | 1 | Average precision 0.5011 |
 | [GUE_v2:epigenetic_marks_prediction_H3K4me3](RESULTS.md#gue_v2epigenetic_marks_prediction_h3k4me3) | Binary classification | `test` | 1 | Average precision 0.5305 |
 | [GUE_v2:transcription_factor_prediction_mouse_4](RESULTS.md#gue_v2transcription_factor_prediction_mouse_4) | Binary classification | `test` | 1 | Average precision 0.5084 |
 | [miRBench:AGO2_eCLIP_Manakov2022](RESULTS.md#mirbenchago2_eclip_manakov2022--test) | Binary classification | `test` | 1 | Average precision 0.5147 |
 | [miRBench:AGO2_eCLIP_Manakov2022](RESULTS.md#mirbenchago2_eclip_manakov2022--test_leftout) | Binary classification | `test_leftout` | 1 | Average precision 0.4990 |
-| [mRNABench:rnahl-human](RESULTS.md#mrnabenchrnahl-human) | Regression | `test` | 1 | Spearman ρ 0.0094 |
-| [mRNABench:translation-efficiency-human](RESULTS.md#mrnabenchtranslation-efficiency-human) | Regression | `test` | 1 | Spearman ρ 0.0217 |
+| [mRNABench:rnahl-mouse](RESULTS.md#mrnabenchrnahl-mouse) | Regression | `test` | 1 | Spearman ρ 0.0026 |
+| [mRNABench:translation-efficiency-mouse](RESULTS.md#mrnabenchtranslation-efficiency-mouse) | Regression | `test` | 1 | Spearman ρ 0.0244 |
 | [OmniGenBench:pro_seq_m_esculenta](RESULTS.md#omnigenbenchpro_seq_m_esculenta) | Binary classification | `test` | 1 | Average precision 0.5043 |
 | [OmniGenBench:promoter_strength_protoplast](RESULTS.md#omnigenbenchpromoter_strength_protoplast) | Regression | `test` | 1 | Spearman ρ -0.0090 |
 

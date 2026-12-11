@@ -148,7 +148,7 @@ def test_the_launch_set_is_the_pin_and_every_member_resolves():
 
     What is asserted is that reading it cannot go quietly wrong: every benchmark
     it names exists in the registry, no benchmark is named twice, and the order
-    is alphabetical. Whether those are the right nine is not a question this
+    is alphabetical. Whether those are the right ten is not a question this
     repository can answer, and `test_contract.py` is where it is asked of the
     package that can.
     """

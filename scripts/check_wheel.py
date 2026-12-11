@@ -50,7 +50,7 @@ SPLITS = 234
 # The Core Set, as `data/core_set.csv` pins it. Whether it is still the package's
 # Core Set is a different question, asked by tests/test_contract.py against an
 # installed genomic-benchmarks-data; this only asks whether the pin arrived.
-LAUNCH_SET = 9
+LAUNCH_SET = 10
 FIRST_LAUNCH_MEMBER = "BEACON:CRISPROnTarget"
 
 

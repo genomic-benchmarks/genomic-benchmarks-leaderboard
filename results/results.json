@@ -16,7 +16,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "CRISPROnTarget",
       "method_name": "Random baseline",
@@ -39,7 +39,7 @@
       "secondary": {
         "mae": 0.33550187199943665,
         "mse": 0.167256570420757,
-        "pearson": 0.006032807629739262,
+        "pearson": 0.006032807629739252,
         "r2": -12.17903215522982
       },
       "secondary_not_computed": {},
@@ -51,14 +51,77 @@
       ],
       "split_hash": "5083bf47114a9a523ce30bf63f43aa162058f8d082833b51250c3028b3aca341",
       "split_n_rows": 416,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "regression",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Katarina Gresova"
+      ],
+      "benchmark_id": "BEACON:MeanRibosomeLoading",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-leaderboard/blob/main/scripts/make_random_baseline.py",
+      "collection": "BEACON",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.015388237077817862,
+        "kind": "rows",
+        "label": "95% CI (test resampling)",
+        "low": -0.01002658839973391,
+        "seed": 0
+      },
+      "contact": "katarina.gresova@mdc-berlin.de",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "MeanRibosomeLoading",
+      "method_name": "Random baseline",
+      "notes": "Uniform draws in [0, 1]: for each scoring split, numpy.random.default_rng(seed).random(n_rows), taken in the split's own ID order, one file per seed. The method reads no sequence, fits nothing and has no parameters, so up to sampling noise its average precision is the positive class's share of the split, its AUROC 0.5 and its Spearman rho 0. It is here as the floor a method has to clear before it has shown anything at all, and as the worked example of the submission format. score_scale is unbounded rather than probability because a uniform draw is not a calibrated probability: only the rank-based public metric means anything on it, and the metrics that read the values rather than their ranks are declined with that reason recorded.",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.001118257209033497,
+        0.0019610819978061536,
+        0.005498066013170781
+      ],
+      "pretraining_corpus": "none",
+      "public_metric": "spearman",
+      "public_value": 0.0028591350733368106,
+      "redistribution": "permitted",
+      "runs": 3,
+      "score_scale": "unbounded",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "mae": 0.6997196911358224,
+        "mse": 0.9497781722922536,
+        "pearson": 0.001362747235915845,
+        "r2": -0.22130246099253262
+      },
+      "secondary_not_computed": {},
+      "seed_std": 0.002323909590550409,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "split_hash": "e52cb831329e0bb56b3c864aba1cea6c9dd4d9e68589819edbbd6b036040afb6",
+      "split_n_rows": 7600,
+      "submission": "2026-12-11-random-baseline",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-11",
+      "task": "regression",
+      "training_data": "none",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -79,7 +142,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "epigenetic_marks_prediction_H3K4me3",
       "method_name": "Random baseline",
@@ -118,14 +181,14 @@
       ],
       "split_hash": "c1b9bf13c49dcdeda669fe1ae7dde243978fc1d91d070a1401ef928c081cc2ad",
       "split_n_rows": 3680,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -146,7 +209,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "transcription_factor_prediction_mouse_4",
       "method_name": "Random baseline",
@@ -185,14 +248,14 @@
       ],
       "split_hash": "04064bb99351048a6be5cc0abc1715e14843fae02ffed4b29be229af2cef1a70",
       "split_n_rows": 1883,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -213,7 +276,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "pro_seq_m_esculenta",
       "method_name": "Random baseline",
@@ -252,14 +315,14 @@
       ],
       "split_hash": "12d27fc5edc56077bd6bad4174036d5cca89d4d664bfb507fbc4e1ab6d7d05ec",
       "split_n_rows": 812,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -280,7 +343,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "promoter_strength_protoplast",
       "method_name": "Random baseline",
@@ -303,7 +366,7 @@
       "secondary": {
         "mae": 1.1748358023183667,
         "mse": 2.040734028349262,
-        "pearson": -0.0020964336735495442,
+        "pearson": -0.002096433673549528,
         "r2": -0.2729860601094211
       },
       "secondary_not_computed": {},
@@ -315,14 +378,14 @@
       ],
       "split_hash": "93e0cbc006dee15738da82db87f8f74a211db792519886c43e8963c6f0601aa0",
       "split_n_rows": 1000,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "regression",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -343,7 +406,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "drosophila_enhancers_stark",
       "method_name": "Random baseline",
@@ -382,14 +445,14 @@
       ],
       "split_hash": "fe56b833e7dd2f8a6421e47711ba2a91c81382083b307cf7401bad8c642308b3",
       "split_n_rows": 1730,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -398,61 +461,61 @@
       "authors": [
         "Katarina Gresova"
       ],
-      "benchmark_id": "mRNABench:rnahl-human",
+      "benchmark_id": "mRNABench:rnahl-mouse",
       "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-leaderboard/blob/main/scripts/make_random_baseline.py",
       "collection": "mRNABench",
       "confidence_interval": {
         "draws": 2000,
-        "high": 0.03525377435701708,
+        "high": 0.028376455699908758,
         "kind": "rows",
         "label": "95% CI (test resampling)",
-        "low": -0.01600385827141183,
+        "low": -0.021869940202317657,
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
-      "dataset_name": "rnahl-human",
+      "dataset_name": "rnahl-mouse",
       "method_name": "Random baseline",
       "notes": "Uniform draws in [0, 1]: for each scoring split, numpy.random.default_rng(seed).random(n_rows), taken in the split's own ID order, one file per seed. The method reads no sequence, fits nothing and has no parameters, so up to sampling noise its average precision is the positive class's share of the split, its AUROC 0.5 and its Spearman rho 0. It is here as the floor a method has to clear before it has shown anything at all, and as the worked example of the submission format. score_scale is unbounded rather than probability because a uniform draw is not a calibrated probability: only the rank-based public metric means anything on it, and the metrics that read the values rather than their ranks are declined with that reason recorded.",
       "paper_url": null,
       "param_count": 0,
       "per_run": [
-        0.018593538713804016,
-        0.032620587847946934,
-        -0.023105662977847122
+        -0.019878300221249055,
+        0.030677722647596408,
+        -0.0030685124773933183
       ],
       "pretraining_corpus": "none",
       "public_metric": "spearman",
-      "public_value": 0.009369487861301276,
+      "public_value": 0.002576969982984678,
       "redistribution": "permitted",
       "runs": 3,
       "score_scale": "unbounded",
       "scorer_version": "0.0.0",
       "scoring_split": "test",
       "secondary": {
-        "mae": 0.8968280210820909,
-        "mse": 1.274296339166765,
-        "pearson": 0.011460837771739974,
-        "r2": -0.2785245110667212
+        "mae": 0.929873323949136,
+        "mse": 1.3321631277062533,
+        "pearson": 0.004444962829460975,
+        "r2": -0.34615984727732746
       },
       "secondary_not_computed": {},
-      "seed_std": 0.02898561873364092,
+      "seed_std": 0.02574648454132395,
       "seeds": [
         0,
         1,
         2
       ],
-      "split_hash": "76c5ad894389cd76b4d114f2d22abbe7892f625d3c2b6d65d7e7665f202d4bf7",
-      "split_n_rows": 1940,
-      "submission": "2026-11-09-random-baseline",
+      "split_hash": "c7dfdbb21167f449833822b330ae6d57fbb659827963676fd533df6803a2239d",
+      "split_n_rows": 2059,
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "regression",
       "training_data": "none",
       "truth_label_col": "target",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -461,61 +524,61 @@
       "authors": [
         "Katarina Gresova"
       ],
-      "benchmark_id": "mRNABench:translation-efficiency-human",
+      "benchmark_id": "mRNABench:translation-efficiency-mouse",
       "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-leaderboard/blob/main/scripts/make_random_baseline.py",
       "collection": "mRNABench",
       "confidence_interval": {
         "draws": 2000,
-        "high": 0.05079934922484826,
+        "high": 0.05478607567945923,
         "kind": "rows",
         "label": "95% CI (test resampling)",
-        "low": -0.00787709716616891,
+        "low": -0.00480037670409324,
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
-      "dataset_name": "translation-efficiency-human",
+      "dataset_name": "translation-efficiency-mouse",
       "method_name": "Random baseline",
       "notes": "Uniform draws in [0, 1]: for each scoring split, numpy.random.default_rng(seed).random(n_rows), taken in the split's own ID order, one file per seed. The method reads no sequence, fits nothing and has no parameters, so up to sampling noise its average precision is the positive class's share of the split, its AUROC 0.5 and its Spearman rho 0. It is here as the floor a method has to clear before it has shown anything at all, and as the worked example of the submission format. score_scale is unbounded rather than probability because a uniform draw is not a calibrated probability: only the rank-based public metric means anything on it, and the metrics that read the values rather than their ranks are declined with that reason recorded.",
       "paper_url": null,
       "param_count": 0,
       "per_run": [
-        0.05358801177754149,
-        0.008622234589294266,
-        0.0027441759356751972
+        0.021150343604852857,
+        0.039694522681054875,
+        0.012236308108488435
       ],
       "pretraining_corpus": "none",
       "public_metric": "spearman",
-      "public_value": 0.02165147410083698,
+      "public_value": 0.024360391464798722,
       "redistribution": "permitted",
       "runs": 3,
       "score_scale": "unbounded",
       "scorer_version": "0.0.0",
       "scoring_split": "test",
       "secondary": {
-        "mae": 0.6168219378120585,
-        "mse": 0.5928272817695889,
-        "pearson": 0.024167389307906618,
-        "r2": -0.29438121182476396
+        "mae": 0.5492321686863398,
+        "mse": 0.47440681418336134,
+        "pearson": 0.024673559490965735,
+        "r2": -0.32863412243432055
       },
       "secondary_not_computed": {},
-      "seed_std": 0.027813570832698222,
+      "seed_std": 0.014007736873800575,
       "seeds": [
         0,
         1,
         2
       ],
-      "split_hash": "fe4bfe1ad072a19b4ce8fd7350ef0ca16b1a00b0d635228d097cf2545739057a",
-      "split_n_rows": 1542,
-      "submission": "2026-11-09-random-baseline",
+      "split_hash": "32ddbb124febf12fff22949515d8ff2d7265c5127354d1a372ddd487bb7b6144",
+      "split_n_rows": 1628,
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "regression",
       "training_data": "none",
       "truth_label_col": "target",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -536,7 +599,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "AGO2_eCLIP_Manakov2022",
       "method_name": "Random baseline",
@@ -575,14 +638,14 @@
       ],
       "split_hash": "da24d81337a1098f64f3041e8a5b475978b51bf4b0ba9c87ba8e040135c3d35d",
       "split_n_rows": 324171,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -603,7 +666,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "AGO2_eCLIP_Manakov2022",
       "method_name": "Random baseline",
@@ -642,14 +705,14 @@
       ],
       "split_hash": "576d1eb3ae433f16813d14b8743d93fe69ecb83f5ff19b0fa61aa5dd907839cb",
       "split_n_rows": 20054,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"

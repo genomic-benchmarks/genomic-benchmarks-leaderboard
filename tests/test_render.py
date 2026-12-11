@@ -4,8 +4,8 @@ The QC results here are synthetic panels, so the suite renders offline; the
 published ones are fetched from Zenodo, and `tests/test_contract.py` is where the
 committed `RESULTS.md` is checked against them. The tests assert the *shape* of a
 claim rather than its value, apart from the two facts about the corpus this
-repository's own structure rests on — one table per scoring split, so ten tables
-across nine benchmarks, and a `Pass` never reading as clean.
+repository's own structure rests on — one table per scoring split, so eleven tables
+across ten benchmarks, and a `Pass` never reading as clean.
 
 `test_qc.py` covers the QC reader. What is covered here is the join to it: a probe
 AUROC never attributed to rows it was not measured on, and no typed number
@@ -96,7 +96,7 @@ def qc_results(monkeypatch):
 # --- the shape of the document ---------------------------------------------
 
 
-def test_ten_tables_across_nine_benchmarks(empty):
+def test_eleven_tables_across_ten_benchmarks(empty):
     """The one structural fact this repository is built around.
 
     `miRBench:AGO2_eCLIP_Manakov2022` is scored on `test` (324,171 rows) and on
@@ -104,8 +104,8 @@ def test_ten_tables_across_nine_benchmarks(empty):
     quantities of different rows.
     """
     built = render.sections(empty)
-    assert len(built) == 10
-    assert len({section["benchmark"].benchmark_id for section in built}) == 9
+    assert len(built) == 11
+    assert len({section["benchmark"].benchmark_id for section in built}) == 10
     manakov = [
         section for section in built
         if section["benchmark"].benchmark_id == "miRBench:AGO2_eCLIP_Manakov2022"
@@ -202,7 +202,7 @@ def test_unknown_is_reported_apart_and_never_as_a_pass():
 
 def test_the_zenodo_record_is_named_on_every_table(empty):
     markdown = render.results_markdown(empty)
-    assert markdown.count(f"[Zenodo record {RECORD}]({qc.record_url(RECORD)})") == 10
+    assert markdown.count(f"[Zenodo record {RECORD}]({qc.record_url(RECORD)})") == 11
 
 
 def test_a_scoring_split_without_qc_results_stops_the_render(empty, qc_results):
@@ -276,7 +276,7 @@ def test_each_table_names_the_package_s_metric():
         "schema_version": 1,
         "results": [
             an_entry(),
-            an_entry(benchmark_id="mRNABench:rnahl-human", public_metric="spearman"),
+            an_entry(benchmark_id="mRNABench:rnahl-mouse", public_metric="spearman"),
         ],
     }
     markdown = render.results_markdown(document)
@@ -295,7 +295,7 @@ def test_a_classification_table_shows_auroc_after_the_interval():
                      public_value=0.9, secondary={"auroc": 0.55}),
             an_entry(submission="2026-09-03-no-auroc", method_name="no auroc",
                      public_value=0.5, secondary={}),
-            an_entry(benchmark_id="mRNABench:rnahl-human", public_metric="spearman",
+            an_entry(benchmark_id="mRNABench:rnahl-mouse", public_metric="spearman",
                      secondary={"pearson": 0.5}),
         ],
     }

@@ -16,16 +16,23 @@ Where each column comes from:
     Derived from `major_version` and `n_rows` by `gb_leaderboard.ids`.
 
 `split_hash`
-    Kept from the existing pin. For a split the pin does not have yet, computed
-    over the rows the package serves, which downloads that split.
+    Kept from the existing pin. For a split the pin does not have yet, or a
+    benchmark named with `--rehash`, computed over the rows the package serves,
+    which downloads that split.
 
 **Regenerate rather than edit.** And not every drift is a regeneration: a split
 whose `n_rows` moved has different rows, so results computed on it are stale and
 the corpus owes a major version bump.
 
+A re-split that keeps every row count states nothing `--check` compares, so only
+`split_hash` changes. `tests/test_contract.py` sees it on a Core Set scoring
+split; `--rehash` recomputes it.
+
 Usage:
     scripts/regenerate_frozen_splits.py            # rewrite the pin
     scripts/regenerate_frozen_splits.py --check    # exit 1 if the pin has drifted
+    scripts/regenerate_frozen_splits.py --rehash mRNABench:rnahl-mouse
+                                                   # recompute that benchmark's split_hash
 """
 
 from __future__ import annotations
@@ -46,8 +53,14 @@ from gb_leaderboard import benchmarks, ids, truth  # noqa: E402
 from gb_leaderboard.errors import NotAvailableYet  # noqa: E402
 
 
-def complete(stated: tuple[dict[str, str], ...]) -> list[dict[str, str]]:
-    """The stated columns, plus the derived ones and `split_hash`."""
+def complete(
+    stated: tuple[dict[str, str], ...], rehash: frozenset[str] = frozenset()
+) -> list[dict[str, str]]:
+    """The stated columns, plus the derived ones and `split_hash`.
+
+    `rehash` names benchmarks whose `split_hash` is recomputed even where the pin
+    has one.
+    """
     with PIN.open(encoding="utf-8", newline="") as handle:
         pinned = {
             (row["collection"], row["dataset_name"], row["split"]): row
@@ -57,12 +70,17 @@ def complete(stated: tuple[dict[str, str], ...]) -> list[dict[str, str]]:
     rows = []
     for row in stated:
         key = (row["collection"], row["dataset_name"], row["split"])
+        benchmark_id = f"{row['collection']}:{row['dataset_name']}"
         n_rows = int(row["n_rows"])
         previous = pinned.get(key)
-        if previous is not None and int(previous["n_rows"]) == n_rows:
+        if (
+            previous is not None
+            and int(previous["n_rows"]) == n_rows
+            and benchmark_id not in rehash
+        ):
             split_hash = previous["split_hash"]
         else:
-            benchmark = benchmarks.get(f"{row['collection']}:{row['dataset_name']}")
+            benchmark = benchmarks.get(benchmark_id)
             placeholder = benchmarks.Split(
                 split=row["split"],
                 major_version=row["major_version"],
@@ -96,10 +114,19 @@ def render(rows: list[dict[str, str]]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--check",
         action="store_true",
         help="report drift and exit 1 instead of rewriting the pin",
+    )
+    mode.add_argument(
+        "--rehash",
+        action="append",
+        default=[],
+        metavar="BENCHMARK",
+        help="recompute split_hash for every split of this benchmark from the rows "
+        "the package serves; repeat for more than one",
     )
     args = parser.parse_args()
 
@@ -109,19 +136,24 @@ def main() -> int:
         print(f"regenerate_frozen_splits: {exc}", file=sys.stderr)
         return 2
 
+    unknown = set(args.rehash) - {f"{row['collection']}:{row['dataset_name']}" for row in stated}
+    if unknown:
+        parser.error(f"--rehash names no benchmark in the package: {', '.join(sorted(unknown))}")
+
     try:
         drift = benchmarks.frozen_splits_drift(stated)
     except ValueError as exc:
         drift = str(exc)
 
-    if drift is None:
+    if drift is None and not args.rehash:
         print(
             f"regenerate_frozen_splits: {PIN.name} agrees with the package's "
             f"{len(stated)} frozen splits"
         )
         return 0
 
-    print(f"regenerate_frozen_splits: {drift}", file=sys.stderr)
+    if drift is not None:
+        print(f"regenerate_frozen_splits: {drift}", file=sys.stderr)
     if args.check:
         print(
             "regenerate_frozen_splits: run without --check to rewrite the pin, "
@@ -130,7 +162,7 @@ def main() -> int:
         )
         return 1
 
-    PIN.write_text(render(complete(stated)), encoding="utf-8")
+    PIN.write_text(render(complete(stated, frozenset(args.rehash))), encoding="utf-8")
     benchmarks.registry.cache_clear()
     print(f"regenerate_frozen_splits: rewrote {PIN.relative_to(REPO)}")
     return 0

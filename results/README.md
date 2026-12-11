@@ -7,8 +7,8 @@ published number is diffable in git history, in the same pull request as the
 submission that caused it.
 
 `.github/workflows/score.yml` writes it on every merge to `main`. A submission
-covers the whole Core Set, so it contributes one row per scoring split: ten rows for
-nine benchmarks, because `miRBench:AGO2_eCLIP_Manakov2022` is scored on `test` and on
+covers the whole Core Set, so it contributes one row per scoring split: 11 rows for
+ten benchmarks, because `miRBench:AGO2_eCLIP_Manakov2022` is scored on `test` and on
 `test_leftout`. One file, not one per benchmark: the renderer reads every row at once.
 
 Every row records the scorer's version, the dataset's major version, the

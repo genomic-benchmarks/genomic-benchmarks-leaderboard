@@ -22,7 +22,7 @@
     "data_package_version": {
       "type": "string",
       "minLength": 1,
-      "description": "The version of `genomic-benchmarks-data` the predictions were made against. Where it was installed from GitHub, the version followed by the commit, for example `0.0.1 (e64ec00)`.",
+      "description": "The version of `genomic-benchmarks-data` the predictions were made against. Where it was installed from GitHub, the version followed by the commit, for example `0.0.1 (def5367)`.",
       "$comment": "Free text beyond non-empty. Dataset versions need no field of their own: the major version is part of every sequence ID, and the validator checks it against the pin."
     },
     "method_name": {

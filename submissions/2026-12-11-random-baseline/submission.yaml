@@ -4,7 +4,7 @@
 # uniform draw over every Core Set scoring split, and carry no information about
 # the sequences at all.
 
-data_package_version: 0.0.1 (e64ec00)
+data_package_version: 0.0.1 (def5367)
 
 method_name: Random baseline
 authors:
