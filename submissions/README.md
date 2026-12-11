@@ -39,8 +39,11 @@ request, holding no credential and executing nothing you wrote; on merge,
 `gb-leaderboard build` scores everything, one row per scoring split, writes
 `results/results.json`, and `gb-leaderboard render` turns that into `RESULTS.md`.
 
-[CONTRIBUTING.md](../CONTRIBUTING.md) is how to actually submit. The directory here is
-the maintainer random baseline — a uniform random draw over every scoring split —
-written by `scripts/make_random_baseline.py` and regenerated from its seeds by CI, so a
-hand-edited prediction fails the build rather than getting published. It is the floor a
-method has to clear, and the worked example of everything above.
+[CONTRIBUTING.md](../CONTRIBUTING.md) is how to actually submit. The two directories
+here are maintainer baselines. The random baseline is a uniform random draw over every
+scoring split, written by `scripts/make_random_baseline.py` and regenerated from its
+seeds by CI, so a hand-edited prediction fails the build rather than getting published.
+It is the floor a method has to clear, and the worked example of everything above. The
+QC-feature baseline is one gradient-boosted model per benchmark over the features of the
+four per-sequence probe checks of `genomic-benchmarks-qc`, read together. Its code is at
+the `code_url` in its `submission.yaml`, not in this repository.

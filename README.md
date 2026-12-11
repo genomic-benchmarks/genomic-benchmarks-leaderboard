@@ -97,17 +97,17 @@ AUROC in the QC line above it.
 <!-- results:begin -->
 | Benchmark | Task | Scored on | Entries | Best public metric |
 |---|---|---|---|---|
-| [BEACON:CRISPROnTarget](RESULTS.md#beaconcrisprontarget) | Regression | `test` | 1 | Spearman ρ 0.0008 |
-| [BEACON:MeanRibosomeLoading](RESULTS.md#beaconmeanribosomeloading) | Regression | `test` | 1 | Spearman ρ 0.0029 |
-| [genomic-benchmarks:drosophila_enhancers_stark](RESULTS.md#genomic-benchmarksdrosophila_enhancers_stark) | Binary classification | `test` | 1 | Average precision 0.5011 |
-| [GUE_v2:epigenetic_marks_prediction_H3K4me3](RESULTS.md#gue_v2epigenetic_marks_prediction_h3k4me3) | Binary classification | `test` | 1 | Average precision 0.5305 |
-| [GUE_v2:transcription_factor_prediction_mouse_4](RESULTS.md#gue_v2transcription_factor_prediction_mouse_4) | Binary classification | `test` | 1 | Average precision 0.5084 |
-| [miRBench:AGO2_eCLIP_Manakov2022](RESULTS.md#mirbenchago2_eclip_manakov2022--test) | Binary classification | `test` | 1 | Average precision 0.5147 |
-| [miRBench:AGO2_eCLIP_Manakov2022](RESULTS.md#mirbenchago2_eclip_manakov2022--test_leftout) | Binary classification | `test_leftout` | 1 | Average precision 0.4990 |
-| [mRNABench:rnahl-mouse](RESULTS.md#mrnabenchrnahl-mouse) | Regression | `test` | 1 | Spearman ρ 0.0026 |
-| [mRNABench:translation-efficiency-mouse](RESULTS.md#mrnabenchtranslation-efficiency-mouse) | Regression | `test` | 1 | Spearman ρ 0.0244 |
-| [OmniGenBench:pro_seq_m_esculenta](RESULTS.md#omnigenbenchpro_seq_m_esculenta) | Binary classification | `test` | 1 | Average precision 0.5043 |
-| [OmniGenBench:promoter_strength_protoplast](RESULTS.md#omnigenbenchpromoter_strength_protoplast) | Regression | `test` | 1 | Spearman ρ -0.0090 |
+| [BEACON:CRISPROnTarget](RESULTS.md#beaconcrisprontarget) | Regression | `test` | 2 | Spearman ρ 0.2370 |
+| [BEACON:MeanRibosomeLoading](RESULTS.md#beaconmeanribosomeloading) | Regression | `test` | 2 | Spearman ρ 0.3895 |
+| [genomic-benchmarks:drosophila_enhancers_stark](RESULTS.md#genomic-benchmarksdrosophila_enhancers_stark) | Binary classification | `test` | 2 | Average precision 0.6621 |
+| [GUE_v2:epigenetic_marks_prediction_H3K4me3](RESULTS.md#gue_v2epigenetic_marks_prediction_h3k4me3) | Binary classification | `test` | 2 | Average precision 0.6439 |
+| [GUE_v2:transcription_factor_prediction_mouse_4](RESULTS.md#gue_v2transcription_factor_prediction_mouse_4) | Binary classification | `test` | 2 | Average precision 0.5084 |
+| [miRBench:AGO2_eCLIP_Manakov2022](RESULTS.md#mirbenchago2_eclip_manakov2022--test) | Binary classification | `test` | 2 | Average precision 0.6771 |
+| [miRBench:AGO2_eCLIP_Manakov2022](RESULTS.md#mirbenchago2_eclip_manakov2022--test_leftout) | Binary classification | `test_leftout` | 2 | Average precision 0.5837 |
+| [mRNABench:rnahl-mouse](RESULTS.md#mrnabenchrnahl-mouse) | Regression | `test` | 2 | Spearman ρ 0.4424 |
+| [mRNABench:translation-efficiency-mouse](RESULTS.md#mrnabenchtranslation-efficiency-mouse) | Regression | `test` | 2 | Spearman ρ 0.4882 |
+| [OmniGenBench:pro_seq_m_esculenta](RESULTS.md#omnigenbenchpro_seq_m_esculenta) | Binary classification | `test` | 2 | Average precision 0.6707 |
+| [OmniGenBench:promoter_strength_protoplast](RESULTS.md#omnigenbenchpromoter_strength_protoplast) | Regression | `test` | 2 | Spearman ρ 0.4731 |
 
 Generated from `results/results.json`; the full tables, each headed by what `genomic-benchmarks-qc` measured on its split, are in [RESULTS.md](RESULTS.md).
 <!-- results:end -->
