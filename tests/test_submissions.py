@@ -68,11 +68,11 @@ def test_every_committed_submission_validates_and_covers_the_core_set(validated)
 # --- the maintainer baseline -----------------------------------------------
 
 
-def test_the_baseline_is_one_submission_over_ten_scoring_splits(validated):
-    """Nine benchmarks, ten tables: `AGO2_eCLIP_Manakov2022` has two scoring splits."""
+def test_the_baseline_is_one_submission_over_eleven_scoring_splits(validated):
+    """Ten benchmarks, eleven tables: `AGO2_eCLIP_Manakov2022` has two scoring splits."""
     submission = validated[baseline.directory_name()]
-    assert len(submission.entries) == 10
-    assert len({entry.benchmark_id for entry in submission.entries}) == 9
+    assert len(submission.entries) == 11
+    assert len({entry.benchmark_id for entry in submission.entries}) == 10
     assert submission.n_runs == 3
 
 

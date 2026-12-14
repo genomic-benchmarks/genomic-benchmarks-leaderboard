@@ -5,6 +5,65 @@
         "Katarina Gresova"
       ],
       "benchmark_id": "BEACON:CRISPROnTarget",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "BEACON",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.3260660284202831,
+        "kind": "rows",
+        "label": "95% CI (test resampling)",
+        "low": 0.1474396931458972,
+        "seed": 0
+      },
+      "contact": "katarina.gresova@mdc-berlin.de",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "CRISPROnTarget",
+      "method_name": "QC-feature baseline",
+      "notes": "One untuned gradient-boosted model (XGBoost) per benchmark over 22 features: sequence length, GC content, and mononucleotide and dinucleotide frequency. These are the features of the four per-sequence probe checks of genomic-benchmarks-qc, read together instead of one at a time. Nothing else enters: no k-mer past k = 2, no position, no pretraining. The same settings on every benchmark: learning rate 0.05, maximum depth 6, row and column subsampling 0.8, L2 penalty 1, seed 0, and the number of rounds set by early stopping after 50 rounds without improvement. Classification benchmarks are fitted with binary:logistic, and the prediction is the probability of the positive label. Regression benchmarks are fitted with reg:squarederror on the raw target. On AGO2_eCLIP_Manakov2022 the target site and the miRNA are concatenated with no spacer. The Core Set was selected with this baseline: a dataset enters it only where the baseline's held-out AUROC stays below 0.80 (on a regression dataset, AUROC against the median split), so its scores here are low by construction. param_count is an upper bound: the largest model, on AGO2_eCLIP_Manakov2022, has 5,499 trees of depth at most 6, each with at most 63 thresholds and 64 leaf values. The predictions are the ones the code at code_url wrote, mapped to sequence IDs by row position; the train, validation and scoring rows it read are the rows data package def5367 serves.",
+      "paper_url": null,
+      "param_count": 698373,
+      "per_run": [
+        0.23698169422217227
+      ],
+      "pretraining_corpus": "none",
+      "public_metric": "spearman",
+      "public_value": 0.23698169422217227,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "mae": 0.08453688693482095,
+        "mse": 0.01215145218637325,
+        "pearson": 0.235628282894371,
+        "r2": 0.04252264234471925
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": [
+        0
+      ],
+      "split_hash": "5083bf47114a9a523ce30bf63f43aa162058f8d082833b51250c3028b3aca341",
+      "split_n_rows": 416,
+      "submission": "2026-12-11-qc-feature-baseline",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-11",
+      "task": "regression",
+      "training_data": "each benchmark's own train split, with its validation split where the benchmark has one, unmodified; 10% of that pool held out for early stopping, then the model refitted on the whole pool",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Katarina Gresova"
+      ],
+      "benchmark_id": "BEACON:CRISPROnTarget",
       "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-leaderboard/blob/main/scripts/make_random_baseline.py",
       "collection": "BEACON",
       "confidence_interval": {
@@ -16,7 +75,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "CRISPROnTarget",
       "method_name": "Random baseline",
@@ -51,14 +110,198 @@
       ],
       "split_hash": "5083bf47114a9a523ce30bf63f43aa162058f8d082833b51250c3028b3aca341",
       "split_n_rows": 416,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "regression",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Katarina Gresova"
+      ],
+      "benchmark_id": "BEACON:MeanRibosomeLoading",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "BEACON",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.409272020659097,
+        "kind": "rows",
+        "label": "95% CI (test resampling)",
+        "low": 0.3696479484122994,
+        "seed": 0
+      },
+      "contact": "katarina.gresova@mdc-berlin.de",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "MeanRibosomeLoading",
+      "method_name": "QC-feature baseline",
+      "notes": "One untuned gradient-boosted model (XGBoost) per benchmark over 22 features: sequence length, GC content, and mononucleotide and dinucleotide frequency. These are the features of the four per-sequence probe checks of genomic-benchmarks-qc, read together instead of one at a time. Nothing else enters: no k-mer past k = 2, no position, no pretraining. The same settings on every benchmark: learning rate 0.05, maximum depth 6, row and column subsampling 0.8, L2 penalty 1, seed 0, and the number of rounds set by early stopping after 50 rounds without improvement. Classification benchmarks are fitted with binary:logistic, and the prediction is the probability of the positive label. Regression benchmarks are fitted with reg:squarederror on the raw target. On AGO2_eCLIP_Manakov2022 the target site and the miRNA are concatenated with no spacer. The Core Set was selected with this baseline: a dataset enters it only where the baseline's held-out AUROC stays below 0.80 (on a regression dataset, AUROC against the median split), so its scores here are low by construction. param_count is an upper bound: the largest model, on AGO2_eCLIP_Manakov2022, has 5,499 trees of depth at most 6, each with at most 63 thresholds and 64 leaf values. The predictions are the ones the code at code_url wrote, mapped to sequence IDs by row position; the train, validation and scoring rows it read are the rows data package def5367 serves.",
+      "paper_url": null,
+      "param_count": 698373,
+      "per_run": [
+        0.38947526539950256
+      ],
+      "pretraining_corpus": "none",
+      "public_metric": "spearman",
+      "public_value": 0.38947526539950256,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "mae": 0.6365815159330626,
+        "mse": 0.6653360037652903,
+        "pearson": 0.4259206959760981,
+        "r2": 0.14445654523270057
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": [
+        0
+      ],
+      "split_hash": "e52cb831329e0bb56b3c864aba1cea6c9dd4d9e68589819edbbd6b036040afb6",
+      "split_n_rows": 7600,
+      "submission": "2026-12-11-qc-feature-baseline",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-11",
+      "task": "regression",
+      "training_data": "each benchmark's own train split, with its validation split where the benchmark has one, unmodified; 10% of that pool held out for early stopping, then the model refitted on the whole pool",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Katarina Gresova"
+      ],
+      "benchmark_id": "BEACON:MeanRibosomeLoading",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-leaderboard/blob/main/scripts/make_random_baseline.py",
+      "collection": "BEACON",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.015388237077817862,
+        "kind": "rows",
+        "label": "95% CI (test resampling)",
+        "low": -0.01002658839973391,
+        "seed": 0
+      },
+      "contact": "katarina.gresova@mdc-berlin.de",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "MeanRibosomeLoading",
+      "method_name": "Random baseline",
+      "notes": "Uniform draws in [0, 1]: for each scoring split, numpy.random.default_rng(seed).random(n_rows), taken in the split's own ID order, one file per seed. The method reads no sequence, fits nothing and has no parameters, so up to sampling noise its average precision is the positive class's share of the split, its AUROC 0.5 and its Spearman rho 0. It is here as the floor a method has to clear before it has shown anything at all, and as the worked example of the submission format. score_scale is unbounded rather than probability because a uniform draw is not a calibrated probability: only the rank-based public metric means anything on it, and the metrics that read the values rather than their ranks are declined with that reason recorded.",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.001118257209033497,
+        0.0019610819978061536,
+        0.005498066013170781
+      ],
+      "pretraining_corpus": "none",
+      "public_metric": "spearman",
+      "public_value": 0.0028591350733368106,
+      "redistribution": "permitted",
+      "runs": 3,
+      "score_scale": "unbounded",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "mae": 0.6997196911358224,
+        "mse": 0.9497781722922536,
+        "pearson": 0.0013627472359158477,
+        "r2": -0.22130246099253262
+      },
+      "secondary_not_computed": {},
+      "seed_std": 0.002323909590550409,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "split_hash": "e52cb831329e0bb56b3c864aba1cea6c9dd4d9e68589819edbbd6b036040afb6",
+      "split_n_rows": 7600,
+      "submission": "2026-12-11-random-baseline",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-11",
+      "task": "regression",
+      "training_data": "none",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Katarina Gresova"
+      ],
+      "benchmark_id": "GUE_v2:epigenetic_marks_prediction_H3K4me3",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "GUE_v2",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.6633127670483495,
+        "kind": "stratified by class",
+        "label": "95% CI (test resampling)",
+        "low": 0.6254259603819101,
+        "seed": 0
+      },
+      "contact": "katarina.gresova@mdc-berlin.de",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "epigenetic_marks_prediction_H3K4me3",
+      "method_name": "QC-feature baseline",
+      "notes": "One untuned gradient-boosted model (XGBoost) per benchmark over 22 features: sequence length, GC content, and mononucleotide and dinucleotide frequency. These are the features of the four per-sequence probe checks of genomic-benchmarks-qc, read together instead of one at a time. Nothing else enters: no k-mer past k = 2, no position, no pretraining. The same settings on every benchmark: learning rate 0.05, maximum depth 6, row and column subsampling 0.8, L2 penalty 1, seed 0, and the number of rounds set by early stopping after 50 rounds without improvement. Classification benchmarks are fitted with binary:logistic, and the prediction is the probability of the positive label. Regression benchmarks are fitted with reg:squarederror on the raw target. On AGO2_eCLIP_Manakov2022 the target site and the miRNA are concatenated with no spacer. The Core Set was selected with this baseline: a dataset enters it only where the baseline's held-out AUROC stays below 0.80 (on a regression dataset, AUROC against the median split), so its scores here are low by construction. param_count is an upper bound: the largest model, on AGO2_eCLIP_Manakov2022, has 5,499 trees of depth at most 6, each with at most 63 thresholds and 64 leaf values. The predictions are the ones the code at code_url wrote, mapped to sequence IDs by row position; the train, validation and scoring rows it read are the rows data package def5367 serves.",
+      "paper_url": null,
+      "param_count": 698373,
+      "per_run": [
+        0.6438818436217482
+      ],
+      "positive_label": "1",
+      "pretraining_corpus": "none",
+      "public_metric": "auprc",
+      "public_value": 0.6438818436217482,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "accuracy": 0.5929347826086957,
+        "auroc": 0.6317869093424794,
+        "balanced_accuracy": 0.5840379711529028,
+        "brier": 0.23604793610818933,
+        "f1": 0.6564220183486239,
+        "mcc": 0.17649426257605177
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": [
+        0
+      ],
+      "split_hash": "c1b9bf13c49dcdeda669fe1ae7dde243978fc1d91d070a1401ef928c081cc2ad",
+      "split_n_rows": 3680,
+      "submission": "2026-12-11-qc-feature-baseline",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-11",
+      "task": "binary_classification",
+      "training_data": "each benchmark's own train split, with its validation split where the benchmark has one, unmodified; 10% of that pool held out for early stopping, then the model refitted on the whole pool",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -79,7 +322,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "epigenetic_marks_prediction_H3K4me3",
       "method_name": "Random baseline",
@@ -118,14 +361,76 @@
       ],
       "split_hash": "c1b9bf13c49dcdeda669fe1ae7dde243978fc1d91d070a1401ef928c081cc2ad",
       "split_n_rows": 3680,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Katarina Gresova"
+      ],
+      "benchmark_id": "GUE_v2:transcription_factor_prediction_mouse_4",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "GUE_v2",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.45786016648485806,
+        "kind": "stratified by class",
+        "label": "95% CI (test resampling)",
+        "low": 0.4315161306996756,
+        "seed": 0
+      },
+      "contact": "katarina.gresova@mdc-berlin.de",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "transcription_factor_prediction_mouse_4",
+      "method_name": "QC-feature baseline",
+      "notes": "One untuned gradient-boosted model (XGBoost) per benchmark over 22 features: sequence length, GC content, and mononucleotide and dinucleotide frequency. These are the features of the four per-sequence probe checks of genomic-benchmarks-qc, read together instead of one at a time. Nothing else enters: no k-mer past k = 2, no position, no pretraining. The same settings on every benchmark: learning rate 0.05, maximum depth 6, row and column subsampling 0.8, L2 penalty 1, seed 0, and the number of rounds set by early stopping after 50 rounds without improvement. Classification benchmarks are fitted with binary:logistic, and the prediction is the probability of the positive label. Regression benchmarks are fitted with reg:squarederror on the raw target. On AGO2_eCLIP_Manakov2022 the target site and the miRNA are concatenated with no spacer. The Core Set was selected with this baseline: a dataset enters it only where the baseline's held-out AUROC stays below 0.80 (on a regression dataset, AUROC against the median split), so its scores here are low by construction. param_count is an upper bound: the largest model, on AGO2_eCLIP_Manakov2022, has 5,499 trees of depth at most 6, each with at most 63 thresholds and 64 leaf values. The predictions are the ones the code at code_url wrote, mapped to sequence IDs by row position; the train, validation and scoring rows it read are the rows data package def5367 serves.",
+      "paper_url": null,
+      "param_count": 698373,
+      "per_run": [
+        0.4431394098046536
+      ],
+      "positive_label": "1",
+      "pretraining_corpus": "none",
+      "public_metric": "auprc",
+      "public_value": 0.4431394098046536,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "accuracy": 0.44768985661178967,
+        "auroc": 0.4136742995999648,
+        "balanced_accuracy": 0.44775061990789944,
+        "brier": 0.2503978378035651,
+        "f1": 0.5042897998093422,
+        "mcc": -0.1073486064788686
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": [
+        0
+      ],
+      "split_hash": "04064bb99351048a6be5cc0abc1715e14843fae02ffed4b29be229af2cef1a70",
+      "split_n_rows": 1883,
+      "submission": "2026-12-11-qc-feature-baseline",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-11",
+      "task": "binary_classification",
+      "training_data": "each benchmark's own train split, with its validation split where the benchmark has one, unmodified; 10% of that pool held out for early stopping, then the model refitted on the whole pool",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -146,7 +451,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "transcription_factor_prediction_mouse_4",
       "method_name": "Random baseline",
@@ -185,14 +490,76 @@
       ],
       "split_hash": "04064bb99351048a6be5cc0abc1715e14843fae02ffed4b29be229af2cef1a70",
       "split_n_rows": 1883,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Katarina Gresova"
+      ],
+      "benchmark_id": "OmniGenBench:pro_seq_m_esculenta",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "OmniGenBench",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.7133697818623336,
+        "kind": "stratified by class",
+        "label": "95% CI (test resampling)",
+        "low": 0.6310971012863503,
+        "seed": 0
+      },
+      "contact": "katarina.gresova@mdc-berlin.de",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "pro_seq_m_esculenta",
+      "method_name": "QC-feature baseline",
+      "notes": "One untuned gradient-boosted model (XGBoost) per benchmark over 22 features: sequence length, GC content, and mononucleotide and dinucleotide frequency. These are the features of the four per-sequence probe checks of genomic-benchmarks-qc, read together instead of one at a time. Nothing else enters: no k-mer past k = 2, no position, no pretraining. The same settings on every benchmark: learning rate 0.05, maximum depth 6, row and column subsampling 0.8, L2 penalty 1, seed 0, and the number of rounds set by early stopping after 50 rounds without improvement. Classification benchmarks are fitted with binary:logistic, and the prediction is the probability of the positive label. Regression benchmarks are fitted with reg:squarederror on the raw target. On AGO2_eCLIP_Manakov2022 the target site and the miRNA are concatenated with no spacer. The Core Set was selected with this baseline: a dataset enters it only where the baseline's held-out AUROC stays below 0.80 (on a regression dataset, AUROC against the median split), so its scores here are low by construction. param_count is an upper bound: the largest model, on AGO2_eCLIP_Manakov2022, has 5,499 trees of depth at most 6, each with at most 63 thresholds and 64 leaf values. The predictions are the ones the code at code_url wrote, mapped to sequence IDs by row position; the train, validation and scoring rows it read are the rows data package def5367 serves.",
+      "paper_url": null,
+      "param_count": 698373,
+      "per_run": [
+        0.6707032367822341
+      ],
+      "positive_label": "1",
+      "pretraining_corpus": "none",
+      "public_metric": "auprc",
+      "public_value": 0.6707032367822341,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "accuracy": 0.6428571428571429,
+        "auroc": 0.7067601614910604,
+        "balanced_accuracy": 0.6441307713323012,
+        "brier": 0.21648214186534778,
+        "f1": 0.65311004784689,
+        "mcc": 0.289232460565863
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": [
+        0
+      ],
+      "split_hash": "12d27fc5edc56077bd6bad4174036d5cca89d4d664bfb507fbc4e1ab6d7d05ec",
+      "split_n_rows": 812,
+      "submission": "2026-12-11-qc-feature-baseline",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-11",
+      "task": "binary_classification",
+      "training_data": "each benchmark's own train split, with its validation split where the benchmark has one, unmodified; 10% of that pool held out for early stopping, then the model refitted on the whole pool",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -213,7 +580,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "pro_seq_m_esculenta",
       "method_name": "Random baseline",
@@ -252,14 +619,73 @@
       ],
       "split_hash": "12d27fc5edc56077bd6bad4174036d5cca89d4d664bfb507fbc4e1ab6d7d05ec",
       "split_n_rows": 812,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Katarina Gresova"
+      ],
+      "benchmark_id": "OmniGenBench:promoter_strength_protoplast",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "OmniGenBench",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.524922697206675,
+        "kind": "rows",
+        "label": "95% CI (test resampling)",
+        "low": 0.4204587354528998,
+        "seed": 0
+      },
+      "contact": "katarina.gresova@mdc-berlin.de",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "promoter_strength_protoplast",
+      "method_name": "QC-feature baseline",
+      "notes": "One untuned gradient-boosted model (XGBoost) per benchmark over 22 features: sequence length, GC content, and mononucleotide and dinucleotide frequency. These are the features of the four per-sequence probe checks of genomic-benchmarks-qc, read together instead of one at a time. Nothing else enters: no k-mer past k = 2, no position, no pretraining. The same settings on every benchmark: learning rate 0.05, maximum depth 6, row and column subsampling 0.8, L2 penalty 1, seed 0, and the number of rounds set by early stopping after 50 rounds without improvement. Classification benchmarks are fitted with binary:logistic, and the prediction is the probability of the positive label. Regression benchmarks are fitted with reg:squarederror on the raw target. On AGO2_eCLIP_Manakov2022 the target site and the miRNA are concatenated with no spacer. The Core Set was selected with this baseline: a dataset enters it only where the baseline's held-out AUROC stays below 0.80 (on a regression dataset, AUROC against the median split), so its scores here are low by construction. param_count is an upper bound: the largest model, on AGO2_eCLIP_Manakov2022, has 5,499 trees of depth at most 6, each with at most 63 thresholds and 64 leaf values. The predictions are the ones the code at code_url wrote, mapped to sequence IDs by row position; the train, validation and scoring rows it read are the rows data package def5367 serves.",
+      "paper_url": null,
+      "param_count": 698373,
+      "per_run": [
+        0.4731198047972424
+      ],
+      "pretraining_corpus": "none",
+      "public_metric": "spearman",
+      "public_value": 0.4731198047972424,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "mae": 0.8801863086966,
+        "mse": 1.2401483154856665,
+        "pearson": 0.47602682365735655,
+        "r2": 0.22640996026394067
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": [
+        0
+      ],
+      "split_hash": "93e0cbc006dee15738da82db87f8f74a211db792519886c43e8963c6f0601aa0",
+      "split_n_rows": 1000,
+      "submission": "2026-12-11-qc-feature-baseline",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-11",
+      "task": "regression",
+      "training_data": "each benchmark's own train split, with its validation split where the benchmark has one, unmodified; 10% of that pool held out for early stopping, then the model refitted on the whole pool",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -280,7 +706,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "promoter_strength_protoplast",
       "method_name": "Random baseline",
@@ -315,14 +741,76 @@
       ],
       "split_hash": "93e0cbc006dee15738da82db87f8f74a211db792519886c43e8963c6f0601aa0",
       "split_n_rows": 1000,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "regression",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Katarina Gresova"
+      ],
+      "benchmark_id": "genomic-benchmarks:drosophila_enhancers_stark",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "genomic-benchmarks",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.690414953257717,
+        "kind": "stratified by class",
+        "label": "95% CI (test resampling)",
+        "low": 0.6345425052988151,
+        "seed": 0
+      },
+      "contact": "katarina.gresova@mdc-berlin.de",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "drosophila_enhancers_stark",
+      "method_name": "QC-feature baseline",
+      "notes": "One untuned gradient-boosted model (XGBoost) per benchmark over 22 features: sequence length, GC content, and mononucleotide and dinucleotide frequency. These are the features of the four per-sequence probe checks of genomic-benchmarks-qc, read together instead of one at a time. Nothing else enters: no k-mer past k = 2, no position, no pretraining. The same settings on every benchmark: learning rate 0.05, maximum depth 6, row and column subsampling 0.8, L2 penalty 1, seed 0, and the number of rounds set by early stopping after 50 rounds without improvement. Classification benchmarks are fitted with binary:logistic, and the prediction is the probability of the positive label. Regression benchmarks are fitted with reg:squarederror on the raw target. On AGO2_eCLIP_Manakov2022 the target site and the miRNA are concatenated with no spacer. The Core Set was selected with this baseline: a dataset enters it only where the baseline's held-out AUROC stays below 0.80 (on a regression dataset, AUROC against the median split), so its scores here are low by construction. param_count is an upper bound: the largest model, on AGO2_eCLIP_Manakov2022, has 5,499 trees of depth at most 6, each with at most 63 thresholds and 64 leaf values. The predictions are the ones the code at code_url wrote, mapped to sequence IDs by row position; the train, validation and scoring rows it read are the rows data package def5367 serves.",
+      "paper_url": null,
+      "param_count": 698373,
+      "per_run": [
+        0.6620687328423716
+      ],
+      "positive_label": "1",
+      "pretraining_corpus": "none",
+      "public_metric": "auprc",
+      "public_value": 0.6620687328423716,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "accuracy": 0.6427745664739885,
+        "auroc": 0.6967750342477197,
+        "balanced_accuracy": 0.6427745664739885,
+        "brier": 0.21599808841837345,
+        "f1": 0.6688102893890675,
+        "mcc": 0.2891453086787601
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": [
+        0
+      ],
+      "split_hash": "fe56b833e7dd2f8a6421e47711ba2a91c81382083b307cf7401bad8c642308b3",
+      "split_n_rows": 1730,
+      "submission": "2026-12-11-qc-feature-baseline",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-11",
+      "task": "binary_classification",
+      "training_data": "each benchmark's own train split, with its validation split where the benchmark has one, unmodified; 10% of that pool held out for early stopping, then the model refitted on the whole pool",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -343,7 +831,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "drosophila_enhancers_stark",
       "method_name": "Random baseline",
@@ -382,14 +870,14 @@
       ],
       "split_hash": "fe56b833e7dd2f8a6421e47711ba2a91c81382083b307cf7401bad8c642308b3",
       "split_n_rows": 1730,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -398,61 +886,57 @@
       "authors": [
         "Katarina Gresova"
       ],
-      "benchmark_id": "mRNABench:rnahl-human",
-      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-leaderboard/blob/main/scripts/make_random_baseline.py",
+      "benchmark_id": "mRNABench:rnahl-mouse",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
       "collection": "mRNABench",
       "confidence_interval": {
         "draws": 2000,
-        "high": 0.03525377435701708,
+        "high": 0.4753724890660404,
         "kind": "rows",
         "label": "95% CI (test resampling)",
-        "low": -0.01600385827141183,
+        "low": 0.40768773236330513,
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
-      "dataset_name": "rnahl-human",
-      "method_name": "Random baseline",
-      "notes": "Uniform draws in [0, 1]: for each scoring split, numpy.random.default_rng(seed).random(n_rows), taken in the split's own ID order, one file per seed. The method reads no sequence, fits nothing and has no parameters, so up to sampling noise its average precision is the positive class's share of the split, its AUROC 0.5 and its Spearman rho 0. It is here as the floor a method has to clear before it has shown anything at all, and as the worked example of the submission format. score_scale is unbounded rather than probability because a uniform draw is not a calibrated probability: only the rank-based public metric means anything on it, and the metrics that read the values rather than their ranks are declined with that reason recorded.",
+      "dataset_name": "rnahl-mouse",
+      "method_name": "QC-feature baseline",
+      "notes": "One untuned gradient-boosted model (XGBoost) per benchmark over 22 features: sequence length, GC content, and mononucleotide and dinucleotide frequency. These are the features of the four per-sequence probe checks of genomic-benchmarks-qc, read together instead of one at a time. Nothing else enters: no k-mer past k = 2, no position, no pretraining. The same settings on every benchmark: learning rate 0.05, maximum depth 6, row and column subsampling 0.8, L2 penalty 1, seed 0, and the number of rounds set by early stopping after 50 rounds without improvement. Classification benchmarks are fitted with binary:logistic, and the prediction is the probability of the positive label. Regression benchmarks are fitted with reg:squarederror on the raw target. On AGO2_eCLIP_Manakov2022 the target site and the miRNA are concatenated with no spacer. The Core Set was selected with this baseline: a dataset enters it only where the baseline's held-out AUROC stays below 0.80 (on a regression dataset, AUROC against the median split), so its scores here are low by construction. param_count is an upper bound: the largest model, on AGO2_eCLIP_Manakov2022, has 5,499 trees of depth at most 6, each with at most 63 thresholds and 64 leaf values. The predictions are the ones the code at code_url wrote, mapped to sequence IDs by row position; the train, validation and scoring rows it read are the rows data package def5367 serves.",
       "paper_url": null,
-      "param_count": 0,
+      "param_count": 698373,
       "per_run": [
-        0.018593538713804016,
-        0.032620587847946934,
-        -0.023105662977847122
+        0.442385874644511
       ],
       "pretraining_corpus": "none",
       "public_metric": "spearman",
-      "public_value": 0.009369487861301276,
+      "public_value": 0.442385874644511,
       "redistribution": "permitted",
-      "runs": 3,
-      "score_scale": "unbounded",
+      "runs": 1,
+      "score_scale": "probability",
       "scorer_version": "0.0.0",
       "scoring_split": "test",
       "secondary": {
-        "mae": 0.8968280210820909,
-        "mse": 1.274296339166765,
-        "pearson": 0.011460837771739974,
-        "r2": -0.2785245110667212
+        "mae": 0.7126306423759056,
+        "mse": 0.7997188699134434,
+        "pearson": 0.4391774935781514,
+        "r2": 0.19187867506804268
       },
       "secondary_not_computed": {},
-      "seed_std": 0.02898561873364092,
+      "seed_std": null,
       "seeds": [
-        0,
-        1,
-        2
+        0
       ],
-      "split_hash": "76c5ad894389cd76b4d114f2d22abbe7892f625d3c2b6d65d7e7665f202d4bf7",
-      "split_n_rows": 1940,
-      "submission": "2026-11-09-random-baseline",
+      "split_hash": "c7dfdbb21167f449833822b330ae6d57fbb659827963676fd533df6803a2239d",
+      "split_n_rows": 2059,
+      "submission": "2026-12-11-qc-feature-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "regression",
-      "training_data": "none",
+      "training_data": "each benchmark's own train split, with its validation split where the benchmark has one, unmodified; 10% of that pool held out for early stopping, then the model refitted on the whole pool",
       "truth_label_col": "target",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -461,61 +945,245 @@
       "authors": [
         "Katarina Gresova"
       ],
-      "benchmark_id": "mRNABench:translation-efficiency-human",
+      "benchmark_id": "mRNABench:rnahl-mouse",
       "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-leaderboard/blob/main/scripts/make_random_baseline.py",
       "collection": "mRNABench",
       "confidence_interval": {
         "draws": 2000,
-        "high": 0.05079934922484826,
+        "high": 0.028376455699908758,
         "kind": "rows",
         "label": "95% CI (test resampling)",
-        "low": -0.00787709716616891,
+        "low": -0.021869940202317657,
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
-      "dataset_name": "translation-efficiency-human",
+      "dataset_name": "rnahl-mouse",
       "method_name": "Random baseline",
       "notes": "Uniform draws in [0, 1]: for each scoring split, numpy.random.default_rng(seed).random(n_rows), taken in the split's own ID order, one file per seed. The method reads no sequence, fits nothing and has no parameters, so up to sampling noise its average precision is the positive class's share of the split, its AUROC 0.5 and its Spearman rho 0. It is here as the floor a method has to clear before it has shown anything at all, and as the worked example of the submission format. score_scale is unbounded rather than probability because a uniform draw is not a calibrated probability: only the rank-based public metric means anything on it, and the metrics that read the values rather than their ranks are declined with that reason recorded.",
       "paper_url": null,
       "param_count": 0,
       "per_run": [
-        0.05358801177754149,
-        0.008622234589294266,
-        0.0027441759356751972
+        -0.019878300221249055,
+        0.030677722647596408,
+        -0.0030685124773933183
       ],
       "pretraining_corpus": "none",
       "public_metric": "spearman",
-      "public_value": 0.02165147410083698,
+      "public_value": 0.002576969982984678,
       "redistribution": "permitted",
       "runs": 3,
       "score_scale": "unbounded",
       "scorer_version": "0.0.0",
       "scoring_split": "test",
       "secondary": {
-        "mae": 0.6168219378120585,
-        "mse": 0.5928272817695889,
-        "pearson": 0.024167389307906618,
-        "r2": -0.29438121182476396
+        "mae": 0.929873323949136,
+        "mse": 1.3321631277062533,
+        "pearson": 0.004444962829460966,
+        "r2": -0.34615984727732746
       },
       "secondary_not_computed": {},
-      "seed_std": 0.027813570832698222,
+      "seed_std": 0.02574648454132395,
       "seeds": [
         0,
         1,
         2
       ],
-      "split_hash": "fe4bfe1ad072a19b4ce8fd7350ef0ca16b1a00b0d635228d097cf2545739057a",
-      "split_n_rows": 1542,
-      "submission": "2026-11-09-random-baseline",
+      "split_hash": "c7dfdbb21167f449833822b330ae6d57fbb659827963676fd533df6803a2239d",
+      "split_n_rows": 2059,
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "regression",
       "training_data": "none",
       "truth_label_col": "target",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Katarina Gresova"
+      ],
+      "benchmark_id": "mRNABench:translation-efficiency-mouse",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "mRNABench",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.5248448374852811,
+        "kind": "rows",
+        "label": "95% CI (test resampling)",
+        "low": 0.4483853142144205,
+        "seed": 0
+      },
+      "contact": "katarina.gresova@mdc-berlin.de",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "translation-efficiency-mouse",
+      "method_name": "QC-feature baseline",
+      "notes": "One untuned gradient-boosted model (XGBoost) per benchmark over 22 features: sequence length, GC content, and mononucleotide and dinucleotide frequency. These are the features of the four per-sequence probe checks of genomic-benchmarks-qc, read together instead of one at a time. Nothing else enters: no k-mer past k = 2, no position, no pretraining. The same settings on every benchmark: learning rate 0.05, maximum depth 6, row and column subsampling 0.8, L2 penalty 1, seed 0, and the number of rounds set by early stopping after 50 rounds without improvement. Classification benchmarks are fitted with binary:logistic, and the prediction is the probability of the positive label. Regression benchmarks are fitted with reg:squarederror on the raw target. On AGO2_eCLIP_Manakov2022 the target site and the miRNA are concatenated with no spacer. The Core Set was selected with this baseline: a dataset enters it only where the baseline's held-out AUROC stays below 0.80 (on a regression dataset, AUROC against the median split), so its scores here are low by construction. param_count is an upper bound: the largest model, on AGO2_eCLIP_Manakov2022, has 5,499 trees of depth at most 6, each with at most 63 thresholds and 64 leaf values. The predictions are the ones the code at code_url wrote, mapped to sequence IDs by row position; the train, validation and scoring rows it read are the rows data package def5367 serves.",
+      "paper_url": null,
+      "param_count": 698373,
+      "per_run": [
+        0.4882371481202669
+      ],
+      "pretraining_corpus": "none",
+      "public_metric": "spearman",
+      "public_value": 0.4882371481202669,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "mae": 0.41311665916499657,
+        "mse": 0.2721132056704227,
+        "pearson": 0.49613866984997107,
+        "r2": 0.23791379168728655
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": [
+        0
+      ],
+      "split_hash": "32ddbb124febf12fff22949515d8ff2d7265c5127354d1a372ddd487bb7b6144",
+      "split_n_rows": 1628,
+      "submission": "2026-12-11-qc-feature-baseline",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-11",
+      "task": "regression",
+      "training_data": "each benchmark's own train split, with its validation split where the benchmark has one, unmodified; 10% of that pool held out for early stopping, then the model refitted on the whole pool",
+      "truth_label_col": "target",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Katarina Gresova"
+      ],
+      "benchmark_id": "mRNABench:translation-efficiency-mouse",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-leaderboard/blob/main/scripts/make_random_baseline.py",
+      "collection": "mRNABench",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.05478607567945923,
+        "kind": "rows",
+        "label": "95% CI (test resampling)",
+        "low": -0.00480037670409324,
+        "seed": 0
+      },
+      "contact": "katarina.gresova@mdc-berlin.de",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "translation-efficiency-mouse",
+      "method_name": "Random baseline",
+      "notes": "Uniform draws in [0, 1]: for each scoring split, numpy.random.default_rng(seed).random(n_rows), taken in the split's own ID order, one file per seed. The method reads no sequence, fits nothing and has no parameters, so up to sampling noise its average precision is the positive class's share of the split, its AUROC 0.5 and its Spearman rho 0. It is here as the floor a method has to clear before it has shown anything at all, and as the worked example of the submission format. score_scale is unbounded rather than probability because a uniform draw is not a calibrated probability: only the rank-based public metric means anything on it, and the metrics that read the values rather than their ranks are declined with that reason recorded.",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.021150343604852857,
+        0.039694522681054875,
+        0.012236308108488435
+      ],
+      "pretraining_corpus": "none",
+      "public_metric": "spearman",
+      "public_value": 0.024360391464798722,
+      "redistribution": "permitted",
+      "runs": 3,
+      "score_scale": "unbounded",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "mae": 0.5492321686863398,
+        "mse": 0.47440681418336134,
+        "pearson": 0.024673559490965728,
+        "r2": -0.32863412243432055
+      },
+      "secondary_not_computed": {},
+      "seed_std": 0.014007736873800575,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "split_hash": "32ddbb124febf12fff22949515d8ff2d7265c5127354d1a372ddd487bb7b6144",
+      "split_n_rows": 1628,
+      "submission": "2026-12-11-random-baseline",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-11",
+      "task": "regression",
+      "training_data": "none",
+      "truth_label_col": "target",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Katarina Gresova"
+      ],
+      "benchmark_id": "miRBench:AGO2_eCLIP_Manakov2022",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "miRBench",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.6792328819758305,
+        "kind": "stratified by class",
+        "label": "95% CI (test resampling)",
+        "low": 0.6752259270544951,
+        "seed": 0
+      },
+      "contact": "katarina.gresova@mdc-berlin.de",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "AGO2_eCLIP_Manakov2022",
+      "method_name": "QC-feature baseline",
+      "notes": "One untuned gradient-boosted model (XGBoost) per benchmark over 22 features: sequence length, GC content, and mononucleotide and dinucleotide frequency. These are the features of the four per-sequence probe checks of genomic-benchmarks-qc, read together instead of one at a time. Nothing else enters: no k-mer past k = 2, no position, no pretraining. The same settings on every benchmark: learning rate 0.05, maximum depth 6, row and column subsampling 0.8, L2 penalty 1, seed 0, and the number of rounds set by early stopping after 50 rounds without improvement. Classification benchmarks are fitted with binary:logistic, and the prediction is the probability of the positive label. Regression benchmarks are fitted with reg:squarederror on the raw target. On AGO2_eCLIP_Manakov2022 the target site and the miRNA are concatenated with no spacer. The Core Set was selected with this baseline: a dataset enters it only where the baseline's held-out AUROC stays below 0.80 (on a regression dataset, AUROC against the median split), so its scores here are low by construction. param_count is an upper bound: the largest model, on AGO2_eCLIP_Manakov2022, has 5,499 trees of depth at most 6, each with at most 63 thresholds and 64 leaf values. The predictions are the ones the code at code_url wrote, mapped to sequence IDs by row position; the train, validation and scoring rows it read are the rows data package def5367 serves.",
+      "paper_url": null,
+      "param_count": 698373,
+      "per_run": [
+        0.6771283761119733
+      ],
+      "positive_label": "1",
+      "pretraining_corpus": "none",
+      "public_metric": "auprc",
+      "public_value": 0.6771283761119733,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "accuracy": 0.6219341026803755,
+        "auroc": 0.6705459577179413,
+        "balanced_accuracy": 0.6223425265460735,
+        "brier": 0.2278357900814973,
+        "f1": 0.6237135558666765,
+        "mcc": 0.2446272403304919
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": [
+        0
+      ],
+      "split_hash": "da24d81337a1098f64f3041e8a5b475978b51bf4b0ba9c87ba8e040135c3d35d",
+      "split_n_rows": 324171,
+      "submission": "2026-12-11-qc-feature-baseline",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-11",
+      "task": "binary_classification",
+      "training_data": "each benchmark's own train split, with its validation split where the benchmark has one, unmodified; 10% of that pool held out for early stopping, then the model refitted on the whole pool",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -536,7 +1204,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "AGO2_eCLIP_Manakov2022",
       "method_name": "Random baseline",
@@ -575,14 +1243,76 @@
       ],
       "split_hash": "da24d81337a1098f64f3041e8a5b475978b51bf4b0ba9c87ba8e040135c3d35d",
       "split_n_rows": 324171,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Katarina Gresova"
+      ],
+      "benchmark_id": "miRBench:AGO2_eCLIP_Manakov2022",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "miRBench",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.5923213869271582,
+        "kind": "stratified by class",
+        "label": "95% CI (test resampling)",
+        "low": 0.5758880869013168,
+        "seed": 0
+      },
+      "contact": "katarina.gresova@mdc-berlin.de",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "AGO2_eCLIP_Manakov2022",
+      "method_name": "QC-feature baseline",
+      "notes": "One untuned gradient-boosted model (XGBoost) per benchmark over 22 features: sequence length, GC content, and mononucleotide and dinucleotide frequency. These are the features of the four per-sequence probe checks of genomic-benchmarks-qc, read together instead of one at a time. Nothing else enters: no k-mer past k = 2, no position, no pretraining. The same settings on every benchmark: learning rate 0.05, maximum depth 6, row and column subsampling 0.8, L2 penalty 1, seed 0, and the number of rounds set by early stopping after 50 rounds without improvement. Classification benchmarks are fitted with binary:logistic, and the prediction is the probability of the positive label. Regression benchmarks are fitted with reg:squarederror on the raw target. On AGO2_eCLIP_Manakov2022 the target site and the miRNA are concatenated with no spacer. The Core Set was selected with this baseline: a dataset enters it only where the baseline's held-out AUROC stays below 0.80 (on a regression dataset, AUROC against the median split), so its scores here are low by construction. param_count is an upper bound: the largest model, on AGO2_eCLIP_Manakov2022, has 5,499 trees of depth at most 6, each with at most 63 thresholds and 64 leaf values. The predictions are the ones the code at code_url wrote, mapped to sequence IDs by row position; the train, validation and scoring rows it read are the rows data package def5367 serves.",
+      "paper_url": null,
+      "param_count": 698373,
+      "per_run": [
+        0.583667665589797
+      ],
+      "positive_label": "1",
+      "pretraining_corpus": "none",
+      "public_metric": "auprc",
+      "public_value": 0.583667665589797,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test_leftout",
+      "secondary": {
+        "accuracy": 0.5635783384860875,
+        "auroc": 0.5930452274719432,
+        "balanced_accuracy": 0.5635783384860875,
+        "brier": 0.24570822154613442,
+        "f1": 0.5613911997594467,
+        "mcc": 0.12716300108402928
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": [
+        0
+      ],
+      "split_hash": "576d1eb3ae433f16813d14b8743d93fe69ecb83f5ff19b0fa61aa5dd907839cb",
+      "split_n_rows": 20054,
+      "submission": "2026-12-11-qc-feature-baseline",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-11",
+      "task": "binary_classification",
+      "training_data": "each benchmark's own train split, with its validation split where the benchmark has one, unmodified; 10% of that pool held out for early stopping, then the model refitted on the whole pool",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"
@@ -603,7 +1333,7 @@
         "seed": 0
       },
       "contact": "katarina.gresova@mdc-berlin.de",
-      "data_package_version": "0.0.1 (e64ec00)",
+      "data_package_version": "0.0.1 (def5367)",
       "dataset_major_version": "v1",
       "dataset_name": "AGO2_eCLIP_Manakov2022",
       "method_name": "Random baseline",
@@ -642,14 +1372,14 @@
       ],
       "split_hash": "576d1eb3ae433f16813d14b8743d93fe69ecb83f5ff19b0fa61aa5dd907839cb",
       "split_n_rows": 20054,
-      "submission": "2026-11-09-random-baseline",
+      "submission": "2026-12-11-random-baseline",
       "submission_type": "maintainer_baseline",
-      "submitted": "2026-11-09",
+      "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
       "truth_label_col": "label",
       "truth_package": {
-        "commit": "e64ec0027d45a7c3c6528a0e45d0b9577d08513b",
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
         "version": "0.0.1"
       },
       "truth_source": "package"

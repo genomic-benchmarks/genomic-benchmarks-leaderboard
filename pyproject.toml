@@ -36,7 +36,7 @@ dependencies = [
 # served their truth. The QC results the tables are headed by come through the
 # same package, from the Zenodo record that commit names.
 data = [
-  "genomic-benchmarks-data @ git+https://github.com/genomic-benchmarks/genomic-benchmarks-data@e64ec0027d45a7c3c6528a0e45d0b9577d08513b#subdirectory=genomic-benchmarks-data",
+  "genomic-benchmarks-data @ git+https://github.com/genomic-benchmarks/genomic-benchmarks-data@def53673f69142a81a2fd9bc3da7f62db306628e#subdirectory=genomic-benchmarks-data",
 ]
 
 [project.scripts]

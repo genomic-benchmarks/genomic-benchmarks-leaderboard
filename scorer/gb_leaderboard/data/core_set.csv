@@ -1,10 +1,11 @@
 collection,dataset_name
 BEACON,CRISPROnTarget
+BEACON,MeanRibosomeLoading
 genomic-benchmarks,drosophila_enhancers_stark
 GUE_v2,epigenetic_marks_prediction_H3K4me3
 GUE_v2,transcription_factor_prediction_mouse_4
 miRBench,AGO2_eCLIP_Manakov2022
-mRNABench,rnahl-human
-mRNABench,translation-efficiency-human
+mRNABench,rnahl-mouse
+mRNABench,translation-efficiency-mouse
 OmniGenBench,pro_seq_m_esculenta
 OmniGenBench,promoter_strength_protoplast
