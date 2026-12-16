@@ -4,7 +4,7 @@ method_name: Agentomics
 authors:
   - Stephanie Sammut
 contact: stephanie.sammut@um.edu.mt
-code_url: https://github.com/katarinagresova/GenBench2_paper/tree/main/workflows/agentomics
+code_url: https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper
 
 submission_type: maintainer_baseline
 param_count: 0
@@ -16,4 +16,4 @@ runs: 1
 
 notes: >-
   This submission is an agentic baseline using [Agentomics](https://github.com/BioGeMT/agentomics-ml). 
-  The run details are recorded [here](https://github.com/katarinagresova/GenBench2_paper/tree/main/workflows/agentomics). 
+  The run details are recorded [here](https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper). 
