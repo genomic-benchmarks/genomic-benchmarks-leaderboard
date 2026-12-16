@@ -37,7 +37,7 @@
       "secondary": {
         "mae": 0.08453688693482095,
         "mse": 0.01215145218637325,
-        "pearson": 0.235628282894371,
+        "pearson": 0.23562828289437077,
         "r2": 0.04252264234471925
       },
       "secondary_not_computed": {},
@@ -98,7 +98,7 @@
       "secondary": {
         "mae": 0.33550187199943665,
         "mse": 0.167256570420757,
-        "pearson": 0.006032807629739262,
+        "pearson": 0.006032807629739252,
         "r2": -12.17903215522982
       },
       "secondary_not_computed": {},
@@ -115,6 +115,63 @@
       "submitted": "2026-12-11",
       "task": "regression",
       "training_data": "none",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Stephanie Sammut"
+      ],
+      "benchmark_id": "BEACON:CRISPROnTarget",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "BEACON",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.4341174394224416,
+        "kind": "rows",
+        "label": "95% CI (test resampling)",
+        "low": 0.2625308030794759,
+        "seed": 0
+      },
+      "contact": "stephanie.sammut@um.edu.mt",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "CRISPROnTarget",
+      "method_name": "Agentomics",
+      "notes": "This submission is an agentic baseline using [Agentomics](https://github.com/BioGeMT/agentomics-ml).  The run details are recorded [here](https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper). ",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.35250465058907465
+      ],
+      "pretraining_corpus": "none",
+      "public_metric": "spearman",
+      "public_value": 0.35250465058907465,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "mae": 0.08257455528829032,
+        "mse": 0.011480844268915873,
+        "pearson": 0.3504298364974208,
+        "r2": 0.09536339643581038
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": null,
+      "split_hash": "5083bf47114a9a523ce30bf63f43aa162058f8d082833b51250c3028b3aca341",
+      "split_n_rows": 416,
+      "submission": "2026-12-14-agentomics",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-14",
+      "task": "regression",
+      "training_data": "Per Core Set dataset train set",
       "truth_label_col": "label",
       "truth_package": {
         "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
@@ -159,7 +216,7 @@
       "secondary": {
         "mae": 0.6365815159330626,
         "mse": 0.6653360037652903,
-        "pearson": 0.4259206959760981,
+        "pearson": 0.42592069597609833,
         "r2": 0.14445654523270057
       },
       "secondary_not_computed": {},
@@ -220,7 +277,7 @@
       "secondary": {
         "mae": 0.6997196911358224,
         "mse": 0.9497781722922536,
-        "pearson": 0.0013627472359158477,
+        "pearson": 0.001362747235915845,
         "r2": -0.22130246099253262
       },
       "secondary_not_computed": {},
@@ -237,6 +294,63 @@
       "submitted": "2026-12-11",
       "task": "regression",
       "training_data": "none",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Stephanie Sammut"
+      ],
+      "benchmark_id": "BEACON:MeanRibosomeLoading",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "BEACON",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.821550784687689,
+        "kind": "rows",
+        "label": "95% CI (test resampling)",
+        "low": 0.8011666473797057,
+        "seed": 0
+      },
+      "contact": "stephanie.sammut@um.edu.mt",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "MeanRibosomeLoading",
+      "method_name": "Agentomics",
+      "notes": "This submission is an agentic baseline using [Agentomics](https://github.com/BioGeMT/agentomics-ml).  The run details are recorded [here](https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper). ",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.8118568917994332
+      ],
+      "pretraining_corpus": "none",
+      "public_metric": "spearman",
+      "public_value": 0.8118568917994332,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "mae": 0.33589462465980985,
+        "mse": 0.21940116944293764,
+        "pearson": 0.8572230567792082,
+        "r2": 0.7178760304223462
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": null,
+      "split_hash": "e52cb831329e0bb56b3c864aba1cea6c9dd4d9e68589819edbbd6b036040afb6",
+      "split_n_rows": 7600,
+      "submission": "2026-12-14-agentomics",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-14",
+      "task": "regression",
+      "training_data": "Per Core Set dataset train set",
       "truth_label_col": "label",
       "truth_package": {
         "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
@@ -375,6 +489,66 @@
     },
     {
       "authors": [
+        "Stephanie Sammut"
+      ],
+      "benchmark_id": "GUE_v2:epigenetic_marks_prediction_H3K4me3",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "GUE_v2",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.7215887958643491,
+        "kind": "stratified by class",
+        "label": "95% CI (test resampling)",
+        "low": 0.6859634746870618,
+        "seed": 0
+      },
+      "contact": "stephanie.sammut@um.edu.mt",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "epigenetic_marks_prediction_H3K4me3",
+      "method_name": "Agentomics",
+      "notes": "This submission is an agentic baseline using [Agentomics](https://github.com/BioGeMT/agentomics-ml).  The run details are recorded [here](https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper). ",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.7032403143755859
+      ],
+      "positive_label": "1",
+      "pretraining_corpus": "none",
+      "public_metric": "auprc",
+      "public_value": 0.7032403143755859,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "accuracy": 0.6334239130434782,
+        "auroc": 0.6840774231641698,
+        "balanced_accuracy": 0.629822904634322,
+        "brier": 0.22458321708444448,
+        "f1": 0.6661717396683989,
+        "mcc": 0.261655387759553
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": null,
+      "split_hash": "c1b9bf13c49dcdeda669fe1ae7dde243978fc1d91d070a1401ef928c081cc2ad",
+      "split_n_rows": 3680,
+      "submission": "2026-12-14-agentomics",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-14",
+      "task": "binary_classification",
+      "training_data": "Per Core Set dataset train set",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
         "Katarina Gresova"
       ],
       "benchmark_id": "GUE_v2:transcription_factor_prediction_mouse_4",
@@ -495,6 +669,66 @@
       "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Stephanie Sammut"
+      ],
+      "benchmark_id": "GUE_v2:transcription_factor_prediction_mouse_4",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "GUE_v2",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.8539313488522355,
+        "kind": "stratified by class",
+        "label": "95% CI (test resampling)",
+        "low": 0.8178002303835754,
+        "seed": 0
+      },
+      "contact": "stephanie.sammut@um.edu.mt",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "transcription_factor_prediction_mouse_4",
+      "method_name": "Agentomics",
+      "notes": "This submission is an agentic baseline using [Agentomics](https://github.com/BioGeMT/agentomics-ml).  The run details are recorded [here](https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper). ",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.8357770388672666
+      ],
+      "positive_label": "1",
+      "pretraining_corpus": "none",
+      "public_metric": "auprc",
+      "public_value": 0.8357770388672666,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "accuracy": 0.7434944237918215,
+        "auroc": 0.8261448835881782,
+        "balanced_accuracy": 0.7435138117059369,
+        "brier": 0.17130122164858122,
+        "f1": 0.752434648898001,
+        "mcc": 0.4883217279948275
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": null,
+      "split_hash": "04064bb99351048a6be5cc0abc1715e14843fae02ffed4b29be229af2cef1a70",
+      "split_n_rows": 1883,
+      "submission": "2026-12-14-agentomics",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-14",
+      "task": "binary_classification",
+      "training_data": "Per Core Set dataset train set",
       "truth_label_col": "label",
       "truth_package": {
         "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
@@ -633,6 +867,66 @@
     },
     {
       "authors": [
+        "Stephanie Sammut"
+      ],
+      "benchmark_id": "OmniGenBench:pro_seq_m_esculenta",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "OmniGenBench",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.791255863403273,
+        "kind": "stratified by class",
+        "label": "95% CI (test resampling)",
+        "low": 0.7202302596502544,
+        "seed": 0
+      },
+      "contact": "stephanie.sammut@um.edu.mt",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "pro_seq_m_esculenta",
+      "method_name": "Agentomics",
+      "notes": "This submission is an agentic baseline using [Agentomics](https://github.com/BioGeMT/agentomics-ml).  The run details are recorded [here](https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper). ",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.7558621357418696
+      ],
+      "positive_label": "1",
+      "pretraining_corpus": "none",
+      "public_metric": "auprc",
+      "public_value": 0.7558621357418696,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "accuracy": 0.708128078817734,
+        "auroc": 0.7819142154630726,
+        "balanced_accuracy": 0.7062107276204352,
+        "brier": 0.19365313889520874,
+        "f1": 0.6792963464140731,
+        "mcc": 0.41716289992214034
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": null,
+      "split_hash": "12d27fc5edc56077bd6bad4174036d5cca89d4d664bfb507fbc4e1ab6d7d05ec",
+      "split_n_rows": 812,
+      "submission": "2026-12-14-agentomics",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-14",
+      "task": "binary_classification",
+      "training_data": "Per Core Set dataset train set",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
         "Katarina Gresova"
       ],
       "benchmark_id": "OmniGenBench:promoter_strength_protoplast",
@@ -729,7 +1023,7 @@
       "secondary": {
         "mae": 1.1748358023183667,
         "mse": 2.040734028349262,
-        "pearson": -0.0020964336735495442,
+        "pearson": -0.002096433673549549,
         "r2": -0.2729860601094211
       },
       "secondary_not_computed": {},
@@ -746,6 +1040,63 @@
       "submitted": "2026-12-11",
       "task": "regression",
       "training_data": "none",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Stephanie Sammut"
+      ],
+      "benchmark_id": "OmniGenBench:promoter_strength_protoplast",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "OmniGenBench",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.7909405116651932,
+        "kind": "rows",
+        "label": "95% CI (test resampling)",
+        "low": 0.7275683154939753,
+        "seed": 0
+      },
+      "contact": "stephanie.sammut@um.edu.mt",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "promoter_strength_protoplast",
+      "method_name": "Agentomics",
+      "notes": "This submission is an agentic baseline using [Agentomics](https://github.com/BioGeMT/agentomics-ml).  The run details are recorded [here](https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper). ",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.7598824390010284
+      ],
+      "pretraining_corpus": "none",
+      "public_metric": "spearman",
+      "public_value": 0.7598824390010284,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "mae": 0.6132943884931974,
+        "mse": 0.6354591918502239,
+        "pearson": 0.7799633824494343,
+        "r2": 0.6036079754851382
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": null,
+      "split_hash": "93e0cbc006dee15738da82db87f8f74a211db792519886c43e8963c6f0601aa0",
+      "split_n_rows": 1000,
+      "submission": "2026-12-14-agentomics",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-14",
+      "task": "regression",
+      "training_data": "Per Core Set dataset train set",
       "truth_label_col": "label",
       "truth_package": {
         "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
@@ -884,6 +1235,66 @@
     },
     {
       "authors": [
+        "Stephanie Sammut"
+      ],
+      "benchmark_id": "genomic-benchmarks:drosophila_enhancers_stark",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "genomic-benchmarks",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.5405838240566376,
+        "kind": "stratified by class",
+        "label": "95% CI (test resampling)",
+        "low": 0.49428466856635034,
+        "seed": 0
+      },
+      "contact": "stephanie.sammut@um.edu.mt",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "drosophila_enhancers_stark",
+      "method_name": "Agentomics",
+      "notes": "This submission is an agentic baseline using [Agentomics](https://github.com/BioGeMT/agentomics-ml).  The run details are recorded [here](https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper). ",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.5155840850887448
+      ],
+      "positive_label": "1",
+      "pretraining_corpus": "none",
+      "public_metric": "auprc",
+      "public_value": 0.5155840850887448,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "accuracy": 0.5,
+        "auroc": 0.5230151358214441,
+        "balanced_accuracy": 0.5,
+        "brier": 0.25067674860268896,
+        "f1": 0.6666666666666666,
+        "mcc": 0.0
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": null,
+      "split_hash": "fe56b833e7dd2f8a6421e47711ba2a91c81382083b307cf7401bad8c642308b3",
+      "split_n_rows": 1730,
+      "submission": "2026-12-14-agentomics",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-14",
+      "task": "binary_classification",
+      "training_data": "Per Core Set dataset train set",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
         "Katarina Gresova"
       ],
       "benchmark_id": "mRNABench:rnahl-mouse",
@@ -919,7 +1330,7 @@
       "secondary": {
         "mae": 0.7126306423759056,
         "mse": 0.7997188699134434,
-        "pearson": 0.4391774935781514,
+        "pearson": 0.43917749357815133,
         "r2": 0.19187867506804268
       },
       "secondary_not_computed": {},
@@ -980,7 +1391,7 @@
       "secondary": {
         "mae": 0.929873323949136,
         "mse": 1.3321631277062533,
-        "pearson": 0.004444962829460966,
+        "pearson": 0.00444496282946098,
         "r2": -0.34615984727732746
       },
       "secondary_not_computed": {},
@@ -997,6 +1408,63 @@
       "submitted": "2026-12-11",
       "task": "regression",
       "training_data": "none",
+      "truth_label_col": "target",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Stephanie Sammut"
+      ],
+      "benchmark_id": "mRNABench:rnahl-mouse",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "mRNABench",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.05950369643770133,
+        "kind": "rows",
+        "label": "95% CI (test resampling)",
+        "low": -0.02758333177840916,
+        "seed": 0
+      },
+      "contact": "stephanie.sammut@um.edu.mt",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "rnahl-mouse",
+      "method_name": "Agentomics",
+      "notes": "This submission is an agentic baseline using [Agentomics](https://github.com/BioGeMT/agentomics-ml).  The run details are recorded [here](https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper). ",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.01726340312895054
+      ],
+      "pretraining_corpus": "none",
+      "public_metric": "spearman",
+      "public_value": 0.01726340312895054,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "mae": 0.8407441915894972,
+        "mse": 1.0791994679612564,
+        "pearson": 0.01532388904255445,
+        "r2": -0.0905383588224038
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": null,
+      "split_hash": "c7dfdbb21167f449833822b330ae6d57fbb659827963676fd533df6803a2239d",
+      "split_n_rows": 2059,
+      "submission": "2026-12-14-agentomics",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-14",
+      "task": "regression",
+      "training_data": "Per Core Set dataset train set",
       "truth_label_col": "target",
       "truth_package": {
         "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
@@ -1041,7 +1509,7 @@
       "secondary": {
         "mae": 0.41311665916499657,
         "mse": 0.2721132056704227,
-        "pearson": 0.49613866984997107,
+        "pearson": 0.49613866984997096,
         "r2": 0.23791379168728655
       },
       "secondary_not_computed": {},
@@ -1102,7 +1570,7 @@
       "secondary": {
         "mae": 0.5492321686863398,
         "mse": 0.47440681418336134,
-        "pearson": 0.024673559490965728,
+        "pearson": 0.024673559490965738,
         "r2": -0.32863412243432055
       },
       "secondary_not_computed": {},
@@ -1119,6 +1587,63 @@
       "submitted": "2026-12-11",
       "task": "regression",
       "training_data": "none",
+      "truth_label_col": "target",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Stephanie Sammut"
+      ],
+      "benchmark_id": "mRNABench:translation-efficiency-mouse",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "mRNABench",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.07953879405666223,
+        "kind": "rows",
+        "label": "95% CI (test resampling)",
+        "low": -0.011905839731620998,
+        "seed": 0
+      },
+      "contact": "stephanie.sammut@um.edu.mt",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "translation-efficiency-mouse",
+      "method_name": "Agentomics",
+      "notes": "This submission is an agentic baseline using [Agentomics](https://github.com/BioGeMT/agentomics-ml).  The run details are recorded [here](https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper). ",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.0329804885897345
+      ],
+      "pretraining_corpus": "none",
+      "public_metric": "spearman",
+      "public_value": 0.0329804885897345,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "mae": 0.5553453465704928,
+        "mse": 0.4803439285173881,
+        "pearson": 0.034136641552361555,
+        "r2": -0.34526173497517454
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": null,
+      "split_hash": "32ddbb124febf12fff22949515d8ff2d7265c5127354d1a372ddd487bb7b6144",
+      "split_n_rows": 1628,
+      "submission": "2026-12-14-agentomics",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-14",
+      "task": "regression",
+      "training_data": "Per Core Set dataset train set",
       "truth_label_col": "target",
       "truth_package": {
         "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
@@ -1257,6 +1782,66 @@
     },
     {
       "authors": [
+        "Stephanie Sammut"
+      ],
+      "benchmark_id": "miRBench:AGO2_eCLIP_Manakov2022",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "miRBench",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.786313258009717,
+        "kind": "stratified by class",
+        "label": "95% CI (test resampling)",
+        "low": 0.7835380143666711,
+        "seed": 0
+      },
+      "contact": "stephanie.sammut@um.edu.mt",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "AGO2_eCLIP_Manakov2022",
+      "method_name": "Agentomics",
+      "notes": "This submission is an agentic baseline using [Agentomics](https://github.com/BioGeMT/agentomics-ml).  The run details are recorded [here](https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper). ",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.7848419149490151
+      ],
+      "positive_label": "1",
+      "pretraining_corpus": "none",
+      "public_metric": "auprc",
+      "public_value": 0.7848419149490151,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test",
+      "secondary": {
+        "accuracy": 0.666823991041765,
+        "auroc": 0.7235724157048803,
+        "balanced_accuracy": 0.674612256107082,
+        "brier": 0.19789000957310063,
+        "f1": 0.5603256665988194,
+        "mcc": 0.40698113347690823
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": null,
+      "split_hash": "da24d81337a1098f64f3041e8a5b475978b51bf4b0ba9c87ba8e040135c3d35d",
+      "split_n_rows": 324171,
+      "submission": "2026-12-14-agentomics",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-14",
+      "task": "binary_classification",
+      "training_data": "Per Core Set dataset train set",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
         "Katarina Gresova"
       ],
       "benchmark_id": "miRBench:AGO2_eCLIP_Manakov2022",
@@ -1377,6 +1962,66 @@
       "submitted": "2026-12-11",
       "task": "binary_classification",
       "training_data": "none",
+      "truth_label_col": "label",
+      "truth_package": {
+        "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
+        "version": "0.0.1"
+      },
+      "truth_source": "package"
+    },
+    {
+      "authors": [
+        "Stephanie Sammut"
+      ],
+      "benchmark_id": "miRBench:AGO2_eCLIP_Manakov2022",
+      "code_url": "https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper",
+      "collection": "miRBench",
+      "confidence_interval": {
+        "draws": 2000,
+        "high": 0.7862239404849266,
+        "kind": "stratified by class",
+        "label": "95% CI (test resampling)",
+        "low": 0.7746068858806847,
+        "seed": 0
+      },
+      "contact": "stephanie.sammut@um.edu.mt",
+      "data_package_version": "0.0.1 (def5367)",
+      "dataset_major_version": "v1",
+      "dataset_name": "AGO2_eCLIP_Manakov2022",
+      "method_name": "Agentomics",
+      "notes": "This submission is an agentic baseline using [Agentomics](https://github.com/BioGeMT/agentomics-ml).  The run details are recorded [here](https://github.com/genomic-benchmarks/genomic-benchmarks-qc-paper). ",
+      "paper_url": null,
+      "param_count": 0,
+      "per_run": [
+        0.7804135184953401
+      ],
+      "positive_label": "1",
+      "pretraining_corpus": "none",
+      "public_metric": "auprc",
+      "public_value": 0.7804135184953401,
+      "redistribution": "permitted",
+      "runs": 1,
+      "score_scale": "probability",
+      "scorer_version": "0.0.0",
+      "scoring_split": "test_leftout",
+      "secondary": {
+        "accuracy": 0.6762740600378977,
+        "auroc": 0.7143134400785974,
+        "balanced_accuracy": 0.6762740600378977,
+        "brier": 0.19508224835783666,
+        "f1": 0.6169911504424779,
+        "mcc": 0.37076040822057793
+      },
+      "secondary_not_computed": {},
+      "seed_std": null,
+      "seeds": null,
+      "split_hash": "576d1eb3ae433f16813d14b8743d93fe69ecb83f5ff19b0fa61aa5dd907839cb",
+      "split_n_rows": 20054,
+      "submission": "2026-12-14-agentomics",
+      "submission_type": "maintainer_baseline",
+      "submitted": "2026-12-14",
+      "task": "binary_classification",
+      "training_data": "Per Core Set dataset train set",
       "truth_label_col": "label",
       "truth_package": {
         "commit": "def53673f69142a81a2fd9bc3da7f62db306628e",
