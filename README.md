@@ -7,7 +7,7 @@
 [![CI](https://github.com/genomic-benchmarks/genomic-benchmarks-leaderboard/actions/workflows/ci.yml/badge.svg)](https://github.com/genomic-benchmarks/genomic-benchmarks-leaderboard/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Status](https://img.shields.io/badge/status-pre--launch-orange)](#the-tables)
+[![Status](https://img.shields.io/badge/status-live-brightgreen)](#the-tables)
 
 ### Know what the benchmark gave away.
 
@@ -149,7 +149,7 @@ Until it has a DOI, the four repositories stand on their own:
 |---|---|
 | [`genomic-benchmarks-qc`](https://github.com/genomic-benchmarks/genomic-benchmarks-qc) | The instrument: ten checks, their thresholds and flags, the report renderer |
 | `genomic-benchmarks-data` | The corpus: datasets, splits, sequence IDs, versions and ground truth |
-| `genomic-benchmarks-audit` | One pinned run of the instrument over all 93 datasets, with browsable reports |
+| [`genomic-benchmarks-audit`](https://github.com/genomic-benchmarks/genomic-benchmarks-audit) | One pinned run of the instrument over all 93 datasets, with [browsable reports](https://genomic-benchmarks.github.io/genomic-benchmarks-audit/) |
 | `genomic-benchmarks-leaderboard` | Here: submissions, scoring, published results |
 
 
