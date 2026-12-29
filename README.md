@@ -17,6 +17,10 @@ submissions scored on the ten of them in the Core Set. Every table is headed by 
 measured on that dataset, so a score is never read alone: it is read next to how
 much of it a single feature could have recovered.
 
+Every submission against every benchmark is also on a
+[web page](https://genomic-benchmarks.github.io/genomic-benchmarks-leaderboard/):
+a row per submission, a column per table, each column sortable.
+
 Contributors submit one method's predictions on the public test splits of the
 whole Core Set, and we score them. No submitted code is ever executed. Every score
 is computed against [`genomic-benchmarks-data`](https://github.com/genomic-benchmarks/genomic-benchmarks-data),

@@ -1,0 +1,68 @@
+# Build the leaderboard page and hand it to GitHub Pages.
+#
+# The page is made from `results/results.json` and is not committed: every figure
+# it shows is already in that file, so this workflow is what renders it for
+# readers. It reads nothing else -- no data package, no QC results, no network --
+# so the base install is enough.
+#
+# **Why there are three triggers.** A push to `main` covers a change to the page
+# or to the file it reads. It does not cover a merged submission: `score.yml`
+# commits the regenerated `results.json` with `GITHUB_TOKEN`, and GitHub starts no
+# workflow run for a commit pushed that way. So this workflow also runs when
+# "Score on merge" finishes. It follows that workflow by its `name:`; rename one
+# and the other stops following it.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ["Score on merge"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time, and a queued one is not cancelled: a half-published
+# site is worse than a slightly stale one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # A scoring run that failed committed nothing to show.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install -e .
+
+      - name: Build the page
+        run: gb-leaderboard site
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
