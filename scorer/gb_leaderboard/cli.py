@@ -1,11 +1,12 @@
 """The `gb-leaderboard` command line interface.
 
-Four subcommands, in the order a submission moves through them:
+Five subcommands, in the order a submission moves through them:
 
     gb-leaderboard validate   # schema, ID set, numeric predictions
     gb-leaderboard score      # public + secondary metrics, bootstrap CIs
     gb-leaderboard build      # walk submissions/, write results/results.json
     gb-leaderboard render     # results.json -> RESULTS.md and the README table
+    gb-leaderboard site       # results.json -> the web page, in site/
 
 The exit codes carry a distinction the messages would otherwise have to make on
 their own: 1 means the submission is bad, 3 means this repository cannot do it yet
@@ -38,7 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"gb-leaderboard {__version__}")
     sub = parser.add_subparsers(
-        dest="command", metavar="{validate,score,build,render}"
+        dest="command", metavar="{validate,score,build,render,site}"
     )
 
     p_validate = sub.add_parser(
@@ -112,6 +113,17 @@ def build_parser() -> argparse.ArgumentParser:
             "write nothing; exit 4 if either published file is not what "
             "results.json renders"
         ),
+    )
+
+    p_site = sub.add_parser(
+        "site",
+        help="turn results/results.json into the web page GitHub Pages serves",
+    )
+    p_site.add_argument(
+        "--out",
+        metavar="DIR",
+        default=None,
+        help="where to write the page and its assets (default: site/, not committed)",
     )
 
     return parser
@@ -283,6 +295,13 @@ def _render(check: bool) -> int:
     return EXIT_OK
 
 
+def _site(out: str | None) -> int:
+    from . import page as page_module
+
+    print(page_module.write(out=out))
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -298,7 +317,9 @@ def main(argv: list[str] | None = None) -> int:
             return _score(args.submission, args.against, args.as_json)
         if args.command == "build":
             return _build(args.submissions, args.out, args.check, args.allow_local)
-        return _render(args.check)
+        if args.command == "render":
+            return _render(args.check)
+        return _site(args.out)
     except NotAvailableYet as error:
         # Never the submitter's fault, so it must not read as a validation
         # failure. The two things that raise it are a corpus nobody can fetch and
