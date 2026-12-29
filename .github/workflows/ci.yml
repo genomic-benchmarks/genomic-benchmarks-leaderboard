@@ -4,7 +4,7 @@
 # arrives as a pull request and validating it must not depend on a network fetch.
 #
 # That leaves the pins only as good as whatever fails when they stop being true,
-# which is the `contract` job. It installs the data package at the commit
+# which is the `contract` job. It installs the data package at the version
 # pyproject.toml pins, compares every pin with what the package states, and loads
 # each Core Set scoring split through it to check the served rows against the
 # pinned row count, split_hash and IDs. It is also where the published tables are

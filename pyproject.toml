@@ -29,14 +29,13 @@ dependencies = [
 # validating a pull request needs no install of it: the validator runs offline
 # against the pins in `scorer/gb_leaderboard/data/`.
 #
-# Pinned to a commit of the public GitHub repository, because the package is not
-# on PyPI and its version (0.0.1) does not identify a build. The pin is what the
-# pins in `data/` were checked against; moving it is a deliberate step, followed by
-# the three `scripts/regenerate_*.py --check`. Scored rows record the commit that
-# served their truth. The QC results the tables are headed by come through the
-# same package, from the Zenodo record that commit names.
+# Pinned to one release on PyPI. The pin is what the pins in `data/` were checked
+# against; moving it is a deliberate step, followed by the three
+# `scripts/regenerate_*.py --check`. Scored rows record the version that served
+# their truth. The QC results the tables are headed by come through the same
+# package, from the Zenodo record that release names.
 data = [
-  "genomic-benchmarks-data @ git+https://github.com/genomic-benchmarks/genomic-benchmarks-data@def53673f69142a81a2fd9bc3da7f62db306628e#subdirectory=genomic-benchmarks-data",
+  "genomic-benchmarks-data==1.0.0",
 ]
 
 [project.scripts]

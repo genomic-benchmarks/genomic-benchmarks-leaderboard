@@ -18,9 +18,9 @@
 # variable is absent here so the question never arises.
 #
 # **The truth comes from `genomic-benchmarks-data`**, installed through the
-# `data` extra at the commit `pyproject.toml` pins, and so do the QC results the
+# `data` extra at the version `pyproject.toml` pins, and so do the QC results the
 # tables are headed by. Every row this job writes is `truth_source: package` and
-# records that commit. If the package cannot serve a
+# records that version. If the package cannot serve a
 # split -- a checksum mismatch, an outage -- `build` exits 3 and the job fails
 # without committing anything, which is the right outcome for a published table.
 #

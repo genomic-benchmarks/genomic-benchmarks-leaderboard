@@ -57,9 +57,8 @@ _LOCAL_LAYOUT = "{collection}/{dataset_name}_{split}.csv.gz"
 ID_COLUMN = "id"
 
 _INSTALL_HINT = (
-    "Install it with `pip install -e .[data]`, which pins the commit of "
-    "github.com/genomic-benchmarks/genomic-benchmarks-data this repository was "
-    "built against."
+    "Install it with `pip install -e .[data]`, which pins the PyPI release "
+    "this repository was built against."
 )
 
 
