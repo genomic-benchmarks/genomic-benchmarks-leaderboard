@@ -12,7 +12,7 @@ nothing installed and no network.
 | `core_set.csv` | 10 | `scripts/regenerate_core_set.py --check`, `tests/test_contract.py` |
 | `dataset_info_snapshot.csv` | 93 | `scripts/regenerate_dataset_info.py --check`, `tests/test_contract.py` |
 
-The `contract` job in `.github/workflows/ci.yml` installs the package at the commit
+The `contract` job in `.github/workflows/ci.yml` installs the package at the version
 `pyproject.toml` pins and runs all of these. **Regenerate the pins rather than editing
 them** — a hand edit that makes a test pass has hidden exactly the drift the file
 exists to catch.
