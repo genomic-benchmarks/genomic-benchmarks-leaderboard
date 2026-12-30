@@ -17,6 +17,10 @@ submissions scored on the ten of them in the Core Set. Every table is headed by 
 measured on that dataset, so a score is never read alone: it is read next to how
 much of it a single feature could have recovered.
 
+Every submission against every benchmark is also on a
+[web page](https://genomic-benchmarks.github.io/genomic-benchmarks-leaderboard/):
+a row per submission, a column per table, each column sortable.
+
 Contributors submit one method's predictions on the public test splits of the
 whole Core Set, and we score them. No submitted code is ever executed. Every score
 is computed against [`genomic-benchmarks-data`](https://github.com/genomic-benchmarks/genomic-benchmarks-data),
@@ -61,8 +65,8 @@ own documentation:
 - **Some test splits are largely the training split.** Six datasets have half or
   more of their test rows also present in train — five of them at **100%**. None
   is in the scored ten, and you would not have known without measuring.
-- **61 of the 93 were flagged `Fail`** on at least one check, on at least one
-  split.
+- **57 of the 93 were flagged `Fail`** on at least one check of their reference
+  split (61 on at least one split).
 - **A `Pass` is a screen, not a certificate.** No check flagged any of the ten
   Core Set benchmarks `Fail`. That establishes only that these ten checks, read
   one at a time, do not separate the classes.

@@ -1,11 +1,12 @@
 """The Genomic Benchmarks leaderboard scorer.
 
-Four commands, in the order a submission moves through them:
+Five commands, in the order a submission moves through them:
 
     gb-leaderboard validate   # schema, ID set, numeric predictions
     gb-leaderboard score      # public + secondary metrics, bootstrap CIs
     gb-leaderboard build      # walk submissions/, write results/results.json
     gb-leaderboard render     # results.json -> RESULTS.md and the README table
+    gb-leaderboard site       # results.json -> the web page, in site/
 
 This package holds no ground truth and no benchmark data. Everything it knows about a
 benchmark it learns through two things and nothing else:
