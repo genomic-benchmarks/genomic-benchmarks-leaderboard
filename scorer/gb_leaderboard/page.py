@@ -10,8 +10,10 @@ It keeps the rules `RESULTS.md` keeps:
 - **No overall figure.** The public metrics differ, average precision on a
   classification benchmark and Spearman ρ on a regression one, so no column
   averages across benchmarks and no column ranks the rows.
-- **No winner.** Every figure is set the same way: none is bold, shaded or
-  starred. The rows start in the order of submission.
+- **No winner.** No figure is bold or starred, and none is picked out for being
+  the best of its column. A figure's colour is its own place between chance and
+  perfect on its metric (`heat`), so no other row can change it. The rows start
+  in the order of submission.
 - **No contact.** A row of `results.json` carries `contact`, an e-mail address.
   `_submissions` copies the fields the page shows, one by one, and nothing else.
 
@@ -48,6 +50,13 @@ FIXED_COLUMNS = (
     ("submitted", "text", "descending"),
     ("parameters", "number", "descending"),
 )
+
+# Where chance sits on each public metric, for the colour of a figure: a Spearman
+# correlation of no relation, and an average precision equal to the share of
+# positives, which is one half on a balanced benchmark. The Core Set's
+# classification benchmarks are balanced to within a few points. A metric that is
+# not listed stops the build rather than being coloured on a guess.
+CHANCE = {"spearman": 0.0, "auprc": 0.5}
 
 # Every reader-facing sentence and label. `{placeholders}` are filled by this
 # module; `render._fill` stops the build on one it has no value for.
@@ -107,6 +116,18 @@ COPY = {
     "ascending": "ascending",
     "descending": "descending",
     "legend": "A dash means the submission has no row for that benchmark.",
+    "colour_label": "Colour",
+    "colour_on": "On",
+    "colour_off": "Off",
+    "key_low": "chance",
+    "key_high": "perfect",
+    "colour_note": (
+        "Colour places a figure between chance and perfect on its own metric: "
+        "chance is {spearman} for Spearman ρ and {auprc} for average precision, "
+        "the level of a random score on a balanced benchmark. It is set by the "
+        "figure alone, so no other row changes it, and it does not rank the "
+        "submissions."
+    ),
     "two_splits": (
         "{benchmark} is scored on {n} splits, {splits}, and each has a column "
         "of its own. They are different rows in different quantities, so a "
@@ -192,6 +213,19 @@ def short_count(count: int) -> str:
         if float(shown) < 1000 or unit == "B":
             return shown + unit
     raise AssertionError("unreachable")
+
+
+def heat(metric: str, value: float | None) -> float | None:
+    """How far a figure is from chance to perfect on its metric: 0 to 1.
+
+    `None` where there is no figure. Both public metrics are higher-is-better and
+    end at 1; a figure below chance is 0. It depends on the figure and the metric
+    alone, never on another row.
+    """
+    if value is None:
+        return None
+    chance = CHANCE[metric]
+    return round(min(1.0, max(0.0, (value - chance) / (1 - chance))), 2)
 
 
 def _breakable(text: str) -> str:
@@ -290,9 +324,11 @@ def _figure(section: dict, cell: dict | None) -> str:
     value = cell["value"]
     interval = cell["interval"]
     hover = f"{interval['label']}: {render._interval(interval)}"
+    place = heat(section["benchmark"].public_metric, value)
+    shade = "" if place is None else f' style="--heat:{place}"'
     return (
-        f'<td class="val" {attributes} data-v="{"" if value is None else value}" '
-        f'title="{_e(hover)}">{render._value(value)}</td>'
+        f'<td class="val" {attributes} data-v="{"" if value is None else value}"'
+        f'{shade} title="{_e(hover)}">{render._value(value)}</td>'
     )
 
 
@@ -362,7 +398,7 @@ def _table(built: list[dict], submissions: list[dict]) -> str:
         f'{_e(COPY["no_match"])}</td></tr>'
     )
     return (
-        '<div class="table-card"><table class="results" id="leaderboard" data-show="all">'
+        '<div class="table-card"><table class="results" id="leaderboard">'
         f'<caption class="sr-only">{_e(COPY["table_caption"])}</caption>'
         f"<thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table></div>"
     )
@@ -371,13 +407,18 @@ def _table(built: list[dict], submissions: list[dict]) -> str:
 # --- the rest of the page --------------------------------------------------
 
 
+def _choice(value: str, words: str, pressed: bool) -> str:
+    return (
+        f'<button type="button" class="choice" data-value="{_e(value)}" '
+        f'aria-pressed="{str(pressed).lower()}">{_e(words)}</button>'
+    )
+
+
 def _controls(built: list[dict], total: int) -> str:
     present = {section["benchmark"].task for section in built}
     tasks = [task for task in render.COPY["task_names"] if task in present]
     choices = "".join(
-        f'<button type="button" class="choice" data-show="{task}" aria-pressed="false">'
-        f'{_e(render.COPY["task_names"][task])}</button>'
-        for task in tasks
+        _choice(task, render.COPY["task_names"][task], False) for task in tasks
     )
     return (
         '<div class="controls" id="controls" hidden '
@@ -391,16 +432,27 @@ def _controls(built: list[dict], total: int) -> str:
         'autocomplete="off" spellcheck="false"></div>'
         f'<div class="field" role="group" aria-label="{_e(COPY["columns_label"])}">'
         f'<span class="field-label">{_e(COPY["columns_label"])}</span>'
-        '<div class="choices">'
-        f'<button type="button" class="choice" data-show="all" aria-pressed="true">'
-        f'{_e(COPY["columns_all"])}</button>{choices}</div></div></div>'
+        '<div class="choices" data-sets="show">'
+        f'{_choice("all", COPY["columns_all"], True)}{choices}</div></div>'
+        f'<div class="field" role="group" aria-label="{_e(COPY["colour_label"])}">'
+        f'<span class="field-label">{_e(COPY["colour_label"])}</span>'
+        '<div class="choices" data-sets="colour">'
+        f'{_choice("on", COPY["colour_on"], True)}'
+        f'{_choice("off", COPY["colour_off"], False)}'
+        '<span class="key" aria-hidden="true">'
+        f'<span>{_e(COPY["key_low"])}</span><span class="key-bar"></span>'
+        f'<span>{_e(COPY["key_high"])}</span></span></div></div></div>'
         '<p class="count" id="status" aria-live="polite">'
         f'{_e(render._fill(COPY["status"], total=total))}</p>'
     )
 
 
 def _notes(built: list[dict]) -> str:
-    notes = [f'<p class="fine">{_e(COPY["legend"])}</p>']
+    chance = {metric: render._number(level, 1) for metric, level in CHANCE.items()}
+    notes = [
+        f'<p class="fine">{_e(COPY["legend"])}</p>',
+        f'<p class="fine">{_e(render._fill(COPY["colour_note"], **chance))}</p>',
+    ]
     seen = set()
     for section in built:
         benchmark = section["benchmark"]
@@ -530,7 +582,7 @@ def document_html(document: dict) -> str:
     </div>
   </section>
 
-  <section id="results">
+  <section id="results" data-show="all" data-colour="on">
     {_controls(built, len(submissions))}
     {_table(built, submissions)}
     <div class="notes">

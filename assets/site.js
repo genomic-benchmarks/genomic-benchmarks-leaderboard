@@ -44,9 +44,10 @@
 
   /* ---------------------------------------------------------------- table --- */
 
+  const section = document.getElementById("results");
   const table = document.getElementById("leaderboard");
   const controls = document.getElementById("controls");
-  if (table === null || controls === null) return;
+  if (section === null || table === null || controls === null) return;
 
   const body = table.tBodies[0];
   const heads = Array.from(table.tHead.rows[0].cells);
@@ -117,13 +118,17 @@
     report();
   });
 
-  /* Which columns are shown: all of them, or those of one task. The columns
-   * carry `data-task` and the stylesheet does the hiding. */
-  const choices = Array.from(controls.querySelectorAll(".choice"));
-  choices.forEach((choice) => {
-    choice.addEventListener("click", () => {
-      table.dataset.show = choice.dataset.show;
-      choices.forEach((other) => other.setAttribute("aria-pressed", String(other === choice)));
+  /* Two groups of buttons: which columns are shown, and whether the figures are
+   * coloured. A click writes the button's value to the results section, under the
+   * name the group gives, and the stylesheet does the rest. The columns carry
+   * `data-task` for the first. */
+  controls.querySelectorAll(".choices").forEach((group) => {
+    const buttons = Array.from(group.querySelectorAll(".choice"));
+    buttons.forEach((button) => {
+      button.addEventListener("click", () => {
+        section.dataset[group.dataset.sets] = button.dataset.value;
+        buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+      });
     });
   });
 

@@ -4,7 +4,8 @@ The page is built from `results.json` alone, so the suite builds it offline: no
 QC results, no data package, no network. The tests read the built page the way a
 browser does, through an HTML parser, and assert the *shape* of a claim: every
 figure in `results.json` is in its cell, a missing row is a dash, nothing is
-ranked or emphasised, and no `contact` reaches the output.
+ranked or emphasised, a figure's colour comes from the figure alone, and no
+`contact` reaches the output.
 
 `test_render.py` covers the tables the headings link to. What is covered here is
 the page's own work: the join from a submission and a table to a cell, and what
@@ -284,7 +285,10 @@ def test_the_page_ranks_nothing(three, tmp_path):
     assert len({cell["attributes"]["class"] for cell in cells}) == 1
     assert not [cell for cell in cells if cell["tags"]]
     body = text[text.index("<tbody>") : text.index("</tbody>")]
-    assert not re.search(r"<(b|strong|em|mark)[ >]|style=|[★☆🏆🥇🥈🥉]", body)
+    assert not re.search(r"<(b|strong|em|mark)[ >]|[★☆🏆🥇🥈🥉]", body)
+    styles = re.findall(r'style="([^"]*)"', body)
+    assert styles
+    assert all(re.fullmatch(r"--heat:[0-9.]+", style) for style in styles)
     assert "[data-v" not in (page.ASSETS / "site.css").read_text(encoding="utf-8")
 
 
@@ -312,6 +316,92 @@ def test_the_parameter_count_is_short_and_sorts_on_the_whole_number(three, tmp_p
 )
 def test_short_count(count, shown):
     assert page.short_count(count) == shown
+
+
+# --- the colour of a figure ---------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("metric", "value", "place"),
+    [
+        ("spearman", 0.0, 0.0),
+        ("spearman", -0.4, 0.0),
+        ("spearman", 0.5, 0.5),
+        ("spearman", 1.0, 1.0),
+        ("auprc", 0.5, 0.0),
+        ("auprc", 0.3, 0.0),
+        ("auprc", 0.75, 0.5),
+        ("auprc", 1.0, 1.0),
+        ("auprc", 0.5156, 0.03),
+    ],
+)
+def test_a_figure_sits_between_chance_and_perfect_on_its_own_metric(metric, value, place):
+    assert page.heat(metric, value) == place
+
+
+def test_no_figure_has_no_place_and_an_unknown_metric_stops_the_build():
+    assert page.heat("spearman", None) is None
+    with pytest.raises(KeyError):
+        page.heat("mse", 0.3)
+
+
+def test_the_two_metrics_share_one_scale():
+    """Half way from chance to perfect is the same colour on either metric."""
+    assert page.heat("spearman", 0.5) == page.heat("auprc", 0.75)
+
+
+def test_every_figure_carries_its_place_and_a_missing_one_carries_none(tmp_path):
+    first = render.sections({"results": []})[0]
+    missing = (first["benchmark"].benchmark_id, first["split"].split)
+    table, _ = build(
+        document_of(
+            rows_for("2026-09-02-whole", public_value=0.75),
+            rows_for("2026-09-03-partial", skip=[missing]),
+        ),
+        tmp_path,
+    )
+    cells = table.rows["2026-09-02-whole"]["cells"]
+    for section in render.sections({"results": []}):
+        expected = page.heat(section["benchmark"].public_metric, 0.75)
+        assert cells[column(section)]["attributes"]["style"] == f"--heat:{expected}"
+    gap = table.rows["2026-09-03-partial"]["cells"][f"{missing[0]}[{missing[1]}]"]
+    assert "style" not in gap["attributes"]
+
+
+def test_a_colour_never_depends_on_another_row(tmp_path):
+    """The rule that keeps the colour from ranking: add a better row, and no other
+    cell changes, and a lone submission is not painted green for being alone."""
+    alone, _ = build(document_of(rows_for("2026-09-02-one", public_value=0.6)), tmp_path / "a")
+    crowded, _ = build(
+        document_of(
+            rows_for("2026-09-02-one", public_value=0.6),
+            rows_for("2026-09-03-better", public_value=0.99),
+            rows_for("2026-09-04-worse", public_value=0.01),
+        ),
+        tmp_path / "b",
+    )
+
+    def places(table):
+        return {
+            name: cell["attributes"]["style"]
+            for name, cell in table.rows["2026-09-02-one"]["cells"].items()
+        }
+
+    assert places(alone) == places(crowded)
+    assert all(place != "--heat:1.0" for place in places(alone).values())
+
+
+def test_the_colour_is_an_option_that_starts_on(real, tmp_path):
+    _, text = build(real, tmp_path)
+    assert re.search(r'<section id="results" data-show="all" data-colour="on">', text)
+    assert re.search(r'<div class="choices" data-sets="colour">', text)
+    assert text.count('data-value="on"') == 1 and text.count('data-value="off"') == 1
+
+
+def test_the_page_says_where_chance_is_for_each_metric(real, tmp_path):
+    _, text = build(real, tmp_path)
+    for metric, level in page.CHANCE.items():
+        assert f"{render._number(level, 1)} for " in text, metric
 
 
 # --- what the headings link to ----------------------------------------------

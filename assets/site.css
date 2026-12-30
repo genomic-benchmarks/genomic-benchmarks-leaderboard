@@ -6,8 +6,9 @@
  * uppercase eyebrow over a heading, light and dark. The fonts are served from
  * this page, so opening it makes no request to anyone else.
  *
- * Nothing here ranks a figure. No figure is bold, shaded or starred; what changes
- * how a cell looks is the pointer, the dash of a missing row, and the theme.
+ * Nothing here ranks a figure. No figure is bold or starred. A figure's colour
+ * comes from the figure alone, from chance to perfect on its own metric, and never
+ * from another row; it can be switched off.
  */
 
 /* --------------------------------------------------------------- fonts --- */
@@ -63,6 +64,11 @@
 
   --masthead-height: 64px;
   --measure: 60rem;
+
+  /* The two ends of a figure's colour, chance and perfect. The ramp between them
+   * is mixed in the browser. */
+  --heat-bad: oklch(0.78 0.13 22);
+  --heat-good: oklch(0.85 0.13 148);
 }
 
 /* The dark theme. `data-theme` is written onto `<html>` by the script in the
@@ -89,6 +95,9 @@
   --accent-on-wash: #99f6e4;
 
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+
+  --heat-bad: oklch(0.45 0.13 25);
+  --heat-good: oklch(0.47 0.12 150);
 }
 
 * { box-sizing: border-box; }
@@ -374,8 +383,28 @@ html:not(.js) .arrow, html:not(.js) .js-only { display: none; }
 .results .no-match[hidden] { display: none; }
 
 /* The filter by task. */
-.results[data-show="binary_classification"] [data-task="regression"],
-.results[data-show="regression"] [data-task="binary_classification"] { display: none; }
+#results[data-show="binary_classification"] [data-task="regression"],
+#results[data-show="regression"] [data-task="binary_classification"] { display: none; }
+
+/* The colour of a figure. `--heat`, set on the cell, is 0 at chance and 1 at
+ * perfect, and the ramp between the two ends is mixed through yellow. A browser
+ * that cannot mix leaves the figures plain and shows no key. */
+.key { display: none; }
+@supports (color: color-mix(in oklch, red, blue)) {
+  .key {
+    display: inline-flex; align-items: center; gap: 8px; margin-left: 6px;
+    font-size: 12px; color: var(--ink-faint);
+  }
+  .key-bar {
+    width: 96px; height: 10px; border-radius: 999px; border: 1px solid var(--rule);
+    background: linear-gradient(in oklch to right, var(--heat-bad), var(--heat-good));
+  }
+  #results[data-colour="off"] .key { visibility: hidden; }
+  #results[data-colour="on"] .results td.val[style] {
+    background: color-mix(in oklch, var(--heat-good) calc(var(--heat) * 100%), var(--heat-bad));
+    box-shadow: inset 0 0 0 1px var(--paper);   /* a hairline of the card between two fills */
+  }
+}
 
 /* ------------------------------------------------------------- colophon --- */
 
