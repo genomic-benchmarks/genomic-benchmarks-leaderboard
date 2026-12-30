@@ -65,8 +65,8 @@ own documentation:
 - **Some test splits are largely the training split.** Six datasets have half or
   more of their test rows also present in train — five of them at **100%**. None
   is in the scored ten, and you would not have known without measuring.
-- **61 of the 93 were flagged `Fail`** on at least one check, on at least one
-  split.
+- **57 of the 93 were flagged `Fail`** on at least one check of their reference
+  split (61 on at least one split).
 - **A `Pass` is a screen, not a certificate.** No check flagged any of the ten
   Core Set benchmarks `Fail`. That establishes only that these ten checks, read
   one at a time, do not separate the classes.
